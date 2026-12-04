@@ -80,6 +80,8 @@ Conceptual designs and future capability blueprints for upcoming Caster iteratio
 * [001: Caster Help Rule & Context-Aware Assistance Architecture](future_ideas/001_caster_help_rule_and_context_aware_assist_architecture.md)
 * [003: Variable Changer Teardown & Reliable Editor Navigation Architecture](future_ideas/003_variable_changer_teardown_and_reliable_editor_navigation_architecture.md)
 * [004: Phonetic Collision Atlas & Grammar Verification Engine](future_ideas/004_phonetic_collision_atlas_and_grammar_verification_engine.md)
+* [005: Cross-Workspace App Switching (`go app`)](future_ideas/005_cross_workspace_app_switching_todo.md) *(Future To-Do)*
+* [005: Cross-Workspace App Switching (`go app`)](future_ideas/005_cross_workspace_app_switching.md)
 
 ### 🏗️ [Architecture](architecture/)
 High-level design documents, threading models, and Architecture Decision Records (ADRs).
