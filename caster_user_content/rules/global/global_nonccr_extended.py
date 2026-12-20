@@ -34,6 +34,7 @@ from caster_user_content.environment_variables import (
     GCAL_NOTIFIER_EXE,
     GMAIL_READER_EXE,
     READBACK_EXE,
+    CHROME_DEBUG_BAT,
 )
 from caster_user_content.util.display_scaling import (
     set_display_scale,
@@ -99,6 +100,11 @@ def _readback_stop():
     subprocess.Popen([READBACK_EXE, "--stop"])
 
 
+def _launch_chrome_debug():
+    print(f"[Caster] Launching Chrome debug: {CHROME_DEBUG_BAT}")
+    subprocess.Popen([CHROME_DEBUG_BAT], shell=True)
+
+
 class GlobalNonCCRExtendedRule(MappingRule):
     pronunciation = "global extended"
     mapping = {
@@ -132,6 +138,7 @@ class GlobalNonCCRExtendedRule(MappingRule):
         "read [back] clipboard": Function(_readback_clipboard),
         "turbo read [clipboard]": Function(_readback_turbo),
         "stop (reading | read back)": Function(_readback_stop),
+        "(launch | start) chrome debug": Function(_launch_chrome_debug),
         "show sounds": R(RunCommand("rundll32.exe shell32.dll,Control_RunDLL mmsys.cpl")),
         "show network connections":  # Opens the Windows Network Connections utility via run dialog
         R(Key("w-r/50") + Text("ncpa.cpl") + Key("enter")),
