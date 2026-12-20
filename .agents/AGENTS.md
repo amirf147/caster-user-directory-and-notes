@@ -40,7 +40,7 @@
   4. **Gate 4: Architectural Blueprint & Spec** (formalize specs only after empirical micro-spikes prove viability).
 
 ### Version Control & Commits
-- **NEVER execute `git commit` or `git push` commands autonomously.**
-- When changes are complete, stage files (`git add`) if appropriate, and generate a copy-paste ready conventional commit message using the `/commit` workflow for user review and manual execution.
+- **Do NOT execute `git commit` or `git push` autonomously.** Only run them when the user explicitly instructs you to do so.
+- When changes are complete without an explicit commit/push instruction, stage files (`git add`) if appropriate, and generate a copy-paste ready conventional commit message using the `/commit` workflow for user review and manual execution.
 
 
