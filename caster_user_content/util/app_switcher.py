@@ -692,6 +692,10 @@ def switch_to_app(app_name, instance: int = 1) -> bool:
                 a in ("windows powershell", "powershell") for a in app_names_lc
             ):
                 app_matched = True
+            elif exe_name == "antigravity.exe" and any(
+                a in ("antigravity", "antigravity standalone") for a in app_names_lc
+            ):
+                app_matched = True
 
         if app_matched:
             _log("DEBUG", f"App matched for '{title_text}' (HWND {hwnd}). Checking desktop ID...")
