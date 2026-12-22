@@ -14,9 +14,6 @@
 
 ---
 
-> [!NOTE]
-> **Architectural Transition Notice:** This out-of-process ADCE daemon (.NET 10 background service streaming SSE over port 8424) is operational in production, but is actively transitioning to the pure Python **[In-Process UI Automation Accessibility Backend & Sub-Window Context Resolver](../history/technical_journey.md#1-active-focus--incubation-in-process-ui-automation-accessibility-backend--sub-window-context-resolver)**. The in-process backend eliminates the external daemon runtime, port 8424 management, and firewall vulnerabilities while maintaining the sub-microsecond RAM `FuncContext` evaluation model.
-
 ## 1. Overview & Architecture
 
 This solution enables **fine-grained sub-window voice grammar activation** without stalling the Dragonfly speech recognition loop. 
@@ -55,7 +52,7 @@ All components live cleanly inside `caster_user_content`—**zero modifications 
 
 | Component | File Path | Purpose |
 | :--- | :--- | :--- |
-| **ADCE Plugin Client** | `caster_user_content/plugins/adce/client.py` *(pending publication)* | Background thread listening to ADCE's SSE endpoint (`http://127.0.0.1:8424/sse`), maintaining atomic in-memory state. |
+| **ADCE Plugin Client** | `caster_user_content/plugins/adce/client.py` (distributed via [`amirf147/caster-plugins`](https://github.com/amirf147/caster-plugins)) | Background thread listening to ADCE's SSE endpoint (`http://127.0.0.1:8424/sse`), maintaining atomic in-memory state. |
 | **IDE Terminal Rule** | [`caster_user_content/rules/apps/vscode/ide_terminal.py`](../../caster_user_content/rules/apps/vscode/ide_terminal.py) | Dragonfly `MappingRule` gated with `function_context=is_ide_terminal_focused`. |
 | **Configuration** | `settings/rules.toml` | Whitelists and enables `IDETerminalRule = true`. |
 

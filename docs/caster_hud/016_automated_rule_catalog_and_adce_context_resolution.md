@@ -4,7 +4,7 @@
 
 > [!NOTE]
 > **Document Status**: *Active Production Architecture & Canonical Reference*.  
-> Documents the automated AST-based rule catalog and dynamic context resolver in `taskbar_hud`. While currently ingesting telemetry from the out-of-process ADCE daemon, the catalog architecture is fully decoupled and will ingest telemetry directly from the [In-Process Accessibility Backend](../history/technical_journey.md#1-active-focus--incubation-in-process-ui-automation-accessibility-backend--sub-window-context-resolver) upon deployment.
+> Documents the automated AST-based rule catalog and dynamic context resolver originally built for `taskbar_hud`. This resolver remains active in production via the shared `plugins/common/context_resolver.py` runtime in [`amirf147/caster-plugins`](https://github.com/amirf147/caster-plugins), combining in-memory Caster rule inspection with AST fallbacks and live ADCE telemetry.
 
 # 016: Automated Rule Catalog, AST Inspection, and Decoupled ADCE Context Resolution
 

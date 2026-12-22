@@ -4,9 +4,12 @@
 
 # 003: Variable Changer Teardown and Reliable Editor Navigation Architecture
 
+> [!NOTE]
+> **Implemented (December 2026, commit `3d9c208`):** The core architecture specified in this document is now live in production. [`caster_user_content/util/editor_launcher.py`](../../caster_user_content/util/editor_launcher.py) replaces `Win+R` synthetic keystrokes with console-free CLI `--goto` subprocess execution (`CREATE_NO_WINDOW`, `STARTUPINFO`, `AllowSetForegroundWindow(ASFW_ANY)`), [`caster_user_content/util/variable_tracker.py`](../../caster_user_content/util/variable_tracker.py) eliminates `.var_positions.json` in favor of mtime-checked Python `ast` scanning with a syntax-error fallback, and [`caster_user_content/rules/global/editor_commands.py`](../../caster_user_content/rules/global/editor_commands.py) routes `edit <file_path>` and `modify <env_var>` directly through `editor_launcher.open_file()`.
+
 **Document ID**: `CASTER-DOC-FUTURE-003`  
-**Status**: Architectural Teardown and Future Engineering Blueprint  
-**Target Subsystems**: `caster_user_content/util/variable_tracker.py`, `caster_user_content/rules/global/editor_commands.py`, `caster_user_content/util/app_switcher.py`  
+**Status**: Implemented (Production as of December 2026; retained as architectural teardown reference)  
+**Target Subsystems**: `caster_user_content/util/editor_launcher.py`, `caster_user_content/util/variable_tracker.py`, `caster_user_content/rules/global/editor_commands.py`  
 **Author**: Amir Farhadi (Pair Programming with Antigravity)  
 
 ---

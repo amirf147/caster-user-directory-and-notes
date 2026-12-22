@@ -3,8 +3,8 @@
 ---
 
 > [!NOTE]
-> **Document Status**: *Active Production Architecture (Transitioning to In-Process Accessibility Backend)*.  
-> Defines the production architecture for out-of-process desktop context observation via ADCE (port 8424 SSE). This subsystem is operational in production, but is actively transitioning to the pure Python [In-Process Accessibility Backend & Sub-Window Context Resolver](../history/technical_journey.md#1-active-focus--incubation-in-process-ui-automation-accessibility-backend--sub-window-context-resolver) to eliminate the external .NET daemon, port conflicts, and firewall vulnerabilities while maintaining dual-apartment thread isolation.
+> **Document Status**: *Active Production Architecture & Living Canonical Reference*.  
+> Defines the active production architecture for out-of-process desktop context observation via ADCE (port 8424 SSE), the retirement of in-process window hooks in Caster core, and authoritative rule filtering. In November 2026 (`caster-plugins`), the standalone PySide2 `themed_hud` plugin was retired while ADCE continued as the active sub-window context authority feeding the consolidated `plugins/common/desktop_context.py` runtime (`taskbar_hud` and `dynamic_cursor`).
 
 # 014: Out-of-Process Desktop Observation, ADCE HUD Realization, & Window Tracker Retirement
 

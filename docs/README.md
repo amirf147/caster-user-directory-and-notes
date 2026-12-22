@@ -9,15 +9,17 @@ Welcome to the Caster documentation repository. This directory contains architec
 Start here to understand the core architecture, active features, and engineering history:
 
 1. **[Repository Brain](context/repository-brain.md)**: **Current Empirical Baseline & Constraints**. Verified facts, active component mappings, and architectural guardrails.
-2. **[Technical Journey](history/technical_journey.md)**: Complete engineering log detailing active focus, milestones, and architectural pivots.
-3. **[In-Process Accessibility Backend & Sub-Window Resolver](history/technical_journey.md#1-active-focus--incubation-in-process-ui-automation-accessibility-backend--sub-window-context-resolver)**: Pure Python in-process UIA engine embedded in Dragonfly and Caster, featuring dual-apartment STA/MTA isolation, upward ancestor traversal, and atomic snapshot evaluation.
-4. **[WinStasis Two-Pass Window Restoration Engine](https://github.com/amirf147/winstasis)**: Standalone C# CLI tool (`winst`) for multi-monitor window geometry snapshotting, Two-Pass Hybrid Matching, and Virtual Desktop placement.
-5. **[Native HUD Process Lifecycle & Plugin Decoupling](caster_hud/017_native_hud_process_lifecycle_and_plugin_decoupling.md)**: Strategy pattern for cross-platform process containment (Win32 Job Objects, Linux process groups), self-healing display auto-recovery, and engine mic listener observer pattern.
-6. **[Foundational Plugin System & HUD Modularization](caster_hud/015_foundational_plugin_system_and_hud_modularization.md)**: Architectural blueprint for Caster's Plugin Architecture (`PluginBase`, `PluginManager`), HUD taxonomy (`standard_hud`, `themed_hud`, `taskbar_hud`), and repository boundaries.
-7. **[App Switcher Architectural Blueprint (v3.1)](architecture/app_switcher_architectural_blueprint.md)**: Authoritative production blueprint for our sub-millisecond native Win32 window switcher.
-8. **[App Switcher Evolution Timeline](history/app_switcher_timeline.md)**: Retrospective tracing window switching across evolution eras (Windhawk taskbar macros to Native Win32 v3 and Tier 4 Shell Hotkeys v3.1).
-9. **[Speech Stack Thread Architecture](architecture/Speech_Stack_Thread_Architecture_and_Diagnostic_Report.md)**: Core breakdown of the Dragonfly/Caster threading model and STA/MTA constraints.
-10. **[Wayfinder Master Map](wayfinder-uia-threading/map.md)**: Index of research tickets and technical breakdowns on Windows UI Automation and threading.
+2. **[Technical Journey](history/technical_journey.md)**: Complete engineering log detailing active production systems, milestones, and architectural pivots.
+3. **[Unified Live TOML Resource Registry](features/resource_registry.md)**: Typed TOML store (`data/resources.toml`), 13 live per-rule `DictListRef` projections, six foreground context capture extractors, and out-of-process PySide2 Quick-Add/Manager dialogs.
+4. **[Dynamic Cursor Hardware Compositor](https://github.com/amirf147/dynamic-cursor)**: Native C++20 32-bit ARGB cursor compositor projecting Caster mic states and ADCE semantic focus badges onto the Windows hardware cursor via `\\.\pipe\dynamic_cursor`.
+5. **[Caster Plugins Catalog](https://github.com/amirf147/caster-plugins)**: Standalone plugin distribution repository (`taskbar_hud`, `adce`, `plugin_manager`, `dynamic_cursor`) built on the shared `plugins/common/` runtime.
+6. **[WinStasis Two-Pass Window Restoration Engine](https://github.com/amirf147/winstasis)**: Standalone C# CLI tool (`winst`) for multi-monitor window geometry snapshotting, Two-Pass Hybrid Matching, and Virtual Desktop placement.
+7. **[Native HUD Process Lifecycle & Plugin Decoupling](caster_hud/017_native_hud_process_lifecycle_and_plugin_decoupling.md)**: Strategy pattern for cross-platform process containment (Win32 Job Objects, Linux process groups), self-healing display auto-recovery, and engine mic listener observer pattern.
+8. **[Foundational Plugin System & HUD Modularization](caster_hud/015_foundational_plugin_system_and_hud_modularization.md)**: Architectural blueprint for Caster's Plugin Architecture (`PluginBase`, `PluginManager`) and repository boundaries.
+9. **[App Switcher Architectural Blueprint (v3.1)](architecture/app_switcher_architectural_blueprint.md)**: Authoritative production blueprint for our sub-millisecond native Win32 window switcher.
+10. **[App Switcher Evolution Timeline](history/app_switcher_timeline.md)**: Retrospective tracing window switching across evolution eras (Windhawk taskbar macros to Native Win32 v3 and Tier 4 Shell Hotkeys v3.1).
+11. **[Speech Stack Thread Architecture](architecture/Speech_Stack_Thread_Architecture_and_Diagnostic_Report.md)**: Core breakdown of the Dragonfly/Caster threading model and STA/MTA constraints.
+12. **[Wayfinder Master Map](wayfinder-uia-threading/map.md)**: Index of research tickets and technical breakdowns on Windows UI Automation and threading.
 
 ---
 
@@ -30,7 +32,7 @@ Emergent research into agentic cognition, context window mechanics, KV cache eco
 
 ### 🗄️ [Historical Incubation Archive: Accessibility MCP (ADCE)](accessibility_mcp/)
 Formative research spikes, UIA tree references, and empirical benchmarks conducted during the incubation of the Active Desktop Context Engine within Caster.
-> **Note:** Production engine development transitioned to the standalone repository: **[`amirf147/active-desktop-context-engine`](https://github.com/amirf147/active-desktop-context-engine)**. Within Caster, ADCE is currently consumed externally via HUD SSE on port 8424, but is actively transitioning to the in-process pure Python accessibility backend ([Technical Journey](history/technical_journey.md#1-active-focus--incubation-in-process-ui-automation-accessibility-backend--sub-window-context-resolver)).
+> **Note:** Production engine development transitioned to the standalone repository: **[`amirf147/active-desktop-context-engine`](https://github.com/amirf147/active-desktop-context-engine)**. Within Caster, ADCE remains the active external sub-window context authority on port 8424 (SSE), feeding `adce`, `taskbar_hud`, `dynamic_cursor`, IDE terminal contexts, and IDE file capture.
 * **[ADCE Incubation Hub](accessibility_mcp/CONTEXT.md)** *(Historical Archive & Reference)*
 * [001: Exploration, Analysis & Planning](accessibility_mcp/001_exploration_analysis_planning.md)
 * [002: Epistemology, Patterns & Observability](accessibility_mcp/002_epistemology_patterns_and_observability.md)
@@ -47,23 +49,16 @@ Formative research spikes, UIA tree references, and empirical benchmarks conduct
 * [014: C# Context Daemon Handover & Skill Specification](accessibility_mcp/014_csharp_daemon_handover_and_skill_spec.md) *(Exploratory Blueprint - Paused)*
 * [015: Epistemic Recalibration & Adversarial Architecture Review](accessibility_mcp/015_recalibration_and_adversarial_architecture_review.md)
 
-### 🪟 [PyVDA Virtual Desktop Analysis](pyvda/)
-Deep dive into Windows Virtual Desktop COM APIs, Explorer crash recovery, and threading.
-* [001: RPC Server Unavailability & Stale Proxy Fix Analysis](pyvda/001_pyvda_rpc_and_com_lifecycle_analysis.md)
-* [002: PyVDA Core Architecture & Threading Critique](pyvda/002_pyvda_core_architecture_and_threading_critique.md)
-* [003: Multi-Window & XAML Island Application Pinning Architecture](pyvda/003_pyvda_multi_window_xaml_island_pinning_architecture.md)
-* [007: Virtual Desktop Closure Focus Deadzone & Native API Migration](pyvda/007_virtual_desktop_closure_focus_deadzone_and_native_api_migration.md) *(Backlog)*
-
-### 🖥️ [Caster HUD Architecture](caster_hud/)
-Educational primers, specifications, and post-mortems for the Modular Caster HUD overlay.
-* **[017: Native HUD Process Lifecycle & Plugin Decoupling](caster_hud/017_native_hud_process_lifecycle_and_plugin_decoupling.md)** *(Active Production Architecture & Living Canonical Reference - NOT SUPERSEDED)*
-* **[016: Automated Rule Catalog & ADCE Context Resolution](caster_hud/016_automated_rule_catalog_and_adce_context_resolution.md)** *(Active Production Architecture & Living Canonical Reference - NOT SUPERSEDED)*
-* **[015: Foundational Plugin System & HUD Modularization](caster_hud/015_foundational_plugin_system_and_hud_modularization.md)** *(Active Production Architecture & Living Canonical Reference - NOT SUPERSEDED)*
-* **[014: Out-of-Process Desktop Observation & ADCE HUD Realization](caster_hud/014_out_of_process_desktop_observation_and_adce_hud_realization.md)** *(Active Production Architecture & Living Canonical Reference - NOT SUPERSEDED)*
-* **[005: Master Requirements & Specifications](caster_hud/005_caster_hud_requirements_and_specifications.md)** *(Active UI/UX SSoT - Window tracking REQ-15 superseded by 013, 014; Plugin Lifecycle REQ-16 added)*
+### 🖥️ [Caster HUD & Visual Feedback Architecture](caster_hud/)
+Educational primers, specifications, and post-mortems for Caster's heads-up display and plugin feedback architecture. *(Note: The PySide2 `themed_hud` plugin was retired in November 2026 in `caster-plugins`; active production uses `taskbar_hud`, `dynamic_cursor`, `plugin_manager`, and `adce` on the shared `plugins/common/` runtime.)*
+* **[017: Native HUD Process Lifecycle & Plugin Decoupling](caster_hud/017_native_hud_process_lifecycle_and_plugin_decoupling.md)** *(Active Core Lifecycle Reference)*
+* **[016: Automated Rule Catalog & ADCE Context Resolution](caster_hud/016_automated_rule_catalog_and_adce_context_resolution.md)** *(Active Production Reference)*
+* **[015: Foundational Plugin System & HUD Modularization](caster_hud/015_foundational_plugin_system_and_hud_modularization.md)** *(Active Plugin Contract Reference; `themed_hud` retired Nov 2026)*
+* **[014: Out-of-Process Desktop Observation & ADCE HUD Realization](caster_hud/014_out_of_process_desktop_observation_and_adce_hud_realization.md)** *(Active ADCE Observation Reference; `themed_hud` retired Nov 2026)*
+* **[005: Master Requirements & Specifications](caster_hud/005_caster_hud_requirements_and_specifications.md)** *(UI/UX Spec; window tracking REQ-15 superseded by 013, 014; Plugin Lifecycle REQ-16 added)*
 * [013: Multi-Process Topology, ADCE Gating, & Unified Telemetry Architecture](caster_hud/013_multiprocess_topology_adce_gating_and_unified_telemetry_architecture.md) *(Active ADR - Foundational Decision for 014)*
 * [012: Taskbar HUD Windhawk Injection & Telemetry Explainer](caster_hud/012_taskbar_hud_windhawk_mod_and_caster_bridge_explainer.md) *(Active Taskbar HUD Subsystem Specification - Published in [windhawk-mods](https://github.com/ramensoftware/windhawk-mods) and [caster-taskbar-hud](https://github.com/amirf147/caster-taskbar-hud))*
-* **[Standalone Caster Plugins Catalog](https://github.com/amirf147/caster-plugins)** *(Independent distribution repository for themed_hud, taskbar_hud, and dynamic context resolver)*
+* **[Standalone Caster Plugins Catalog](https://github.com/amirf147/caster-plugins)** *(Independent distribution repository for `taskbar_hud`, `adce`, `plugin_manager`, and `dynamic_cursor`)*
 * [007: Continuous Lessons Learned Timeline](caster_hud/007_caster_hud_lessons_learned_timeline.md) *(Living Engineering Trail - Active)*
 * [006: Thread Safety & Compatibility Post-Mortem](caster_hud/006_caster_hud_thread_safety_and_compatibility_postmortem.md) *(Diagnostic Post-Mortem Reference - Active)*
 * [002: System Tray Integration & Upstream Evolution Audit](caster_hud/002_caster_hud_system_tray_and_upstream_evolution_audit.md) *(Historical Context & Audit - Active)*
@@ -78,10 +73,10 @@ Educational primers, specifications, and post-mortems for the Modular Caster HUD
 ### 💡 [Future Ideas & Iterations](future_ideas/)
 Conceptual designs and future capability blueprints for upcoming Caster iterations.
 * [001: Caster Help Rule & Context-Aware Assistance Architecture](future_ideas/001_caster_help_rule_and_context_aware_assist_architecture.md)
-* [003: Variable Changer Teardown & Reliable Editor Navigation Architecture](future_ideas/003_variable_changer_teardown_and_reliable_editor_navigation_architecture.md)
+* [002: Caster HUD Dynamic Help Dialog & Modular Generation](future_ideas/002_caster_hud_dynamic_help_dialog_and_modular_generation.md)
+* [003: Variable Changer Teardown & Reliable Editor Navigation Architecture](future_ideas/003_variable_changer_teardown_and_reliable_editor_navigation_architecture.md) *(Implemented Dec 2026 in `editor_launcher.py` & `variable_tracker.py`)*
 * [004: Phonetic Collision Atlas & Grammar Verification Engine](future_ideas/004_phonetic_collision_atlas_and_grammar_verification_engine.md)
-* [005: Cross-Workspace App Switching (`go app`)](future_ideas/005_cross_workspace_app_switching_todo.md) *(Future To-Do)*
-* [005: Cross-Workspace App Switching (`go app`)](future_ideas/005_cross_workspace_app_switching.md)
+* [005: Cross-Workspace App Switching (`go app`)](future_ideas/005_cross_workspace_app_switching.md) *(Future To-Do)*
 
 ### 🏗️ [Architecture](architecture/)
 High-level design documents, threading models, and Architecture Decision Records (ADRs).
@@ -101,7 +96,8 @@ Living repository memory and foundational state.
 
 ### 🚀 [Features](features/)
 Feature specifications, implementation notes, and voice workflows.
-* [In-Process Accessibility Backend](history/technical_journey.md#1-active-focus--incubation-in-process-ui-automation-accessibility-backend--sub-window-context-resolver)
+* **[Unified Live TOML Resource Registry](features/resource_registry.md)**
+* **[Dynamic Cursor Hardware Compositor](https://github.com/amirf147/dynamic-cursor)**
 * [WinStasis Window State Snapshotting & Restoration](https://github.com/amirf147/winstasis)
 * [App Switcher](features/app_switcher.md)
 * [ADCE Dynamic IDE Terminal Context Guide](features/adce_dynamic_terminal_context_guide.md)
@@ -116,10 +112,10 @@ Feature specifications, implementation notes, and voice workflows.
 ### 🪟 [WinVDA / PyVDA Virtual Desktop Subsystem](pyvda/)
 Deep dive into Windows Virtual Desktop COM APIs, Explorer crash recovery, clean-room realization, and multi-window pinning. Powered in production by **[WinVDA](https://github.com/amirf147/winvda)**.
 * **[006: WinVDA Engine Realization, Clean-Room Release, & Caster Production Migration](pyvda/006_winvda_clean_room_engine_realization_and_caster_migration.md)** *(Production Milestone - Active)*
+* **[008: VirtualDesktopAccessor COM Heap Hardening, RAII Wrapper Architecture, & Upstream PR #115](pyvda/008_virtual_desktop_accessor_com_heap_hardening_and_raii_breakdown.md)** *(Upstream Hardening & Multi-Window Pinning - Active PR #115 & Branch `fix/xaml-island-multi-window-pinning`)*
 * [005: Task View Pinning Internals & Windows Shell Reverse Engineering](pyvda/005_task_view_pinning_internals_and_shell_reverse_engineering.md)
 * [004: Adversarial Audit, Native Windows Shell Architecture, & Resilient Client Design](pyvda/004_adversarial_audit_and_hardened_com_architecture.md)
 * [003: Multi-Window & XAML Island Application Pinning Architecture](pyvda/003_pyvda_multi_window_xaml_island_pinning_architecture.md)
-* **[008: VirtualDesktopAccessor COM Heap Hardening, RAII Wrapper Architecture, & Upstream PR #115](pyvda/008_virtual_desktop_accessor_com_heap_hardening_and_raii_breakdown.md)** *(Upstream Hardening & Multi-Window Pinning - Active PR #115 & Branch `fix/xaml-island-multi-window-pinning`)*
 * [007: Virtual Desktop Closure Focus Deadzone & Native API Migration](pyvda/007_virtual_desktop_closure_focus_deadzone_and_native_api_migration.md) *(Backlog)*
 * [002: PyVDA Core Architecture & Threading Critique](pyvda/002_pyvda_core_architecture_and_threading_critique.md)
 * [001: RPC Server Unavailability & Stale Proxy Fix Analysis](pyvda/001_pyvda_rpc_and_com_lifecycle_analysis.md)
@@ -134,10 +130,10 @@ Educational breakdowns of underlying voice engines and Dragonfly internals.
 
 ### 📜 [History](history/)
 Timelines and evolution of subsystems.
+* [Technical Journey](history/technical_journey.md) *(Current focus & milestones)*
 * [App Switcher Evolution Timeline](history/app_switcher_timeline.md) *(2-year window switching evolution)*
 * [Repository Timeline (2024–2026)](history/repository_timeline.md) *(27-month, 969-commit repository narrative)*
 * [Caster Printer HUD Timeline](history/caster_printer_hud_timeline.md) *(Status messaging & HUD evolution)*
-* [Technical Journey](history/technical_journey.md) *(Current focus & milestones)*
 * [Interactive Timeline Web App](history/timeline.html) *(Visual timeline application)*
 
 ### 🛠️ [Troubleshooting & Diagnostics](troubleshooting/)
@@ -183,5 +179,3 @@ If you are an AI agent operating in this repository:
 1. **Adhere to [AGENTS.md](../.agents/AGENTS.md)**: Follow all workspace rules (e.g., `py -3.10`, relative links, local state isolation).
 2. **Context Window Discipline**: Use relative breadcrumbs at the top of documents and reference the [Repository Brain](context/repository-brain.md) rather than duplicating large file trees.
 3. **Verify Links**: Maintain valid relative markdown links across all documentation.
-
-

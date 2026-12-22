@@ -1,7 +1,37 @@
-## Active Status Update: In-Process UIA Accessibility Backend, WinStasis Two-Pass Window Restoration Engine, & ADCE Transition (October 2026)
+## Active Status Update: Unified TOML Resource Registry, CLI Editor Launcher, Named Workspaces, Dynamic Cursor, & Plugin Runtime Consolidation (October - December 2026)
 
-### 1. In-Process UI Automation Accessibility Backend & Sub-Window Context Resolver (Active Empirical Incubation & Phase 0 Spikes)
-* **Status (Active Empirical Incubation & Architecture Specification)**: Designing and validating a pure Python, in-process accessibility engine embedded directly within Dragonfly and Caster. Completely replaces the out-of-process .NET 10 background service (ADCE on port 8424) and network transport in favor of zero-latency sub-window context resolution with zero external dependencies.
+### 1. Unified Live TOML Resource Registry & Foreground Context Capture (Active Production - Deployed & Verified, December 2026)
+* **Status (Active Production - Deployed & Verified, commit `eed94a6`)**: Replaced static `environment_variables.py` `Choice` bindings across 17 consumer rule modules and `app_switcher.py` with a typed object-oriented `ResourceRegistry` backed by untracked `data/resources.toml` and live per-rule Dragonfly `DictListRef` projections.
+* **Empirical Validation & Breakthroughs**:
+  * **Atomic Store & 13 Live Projections**: Implemented typed resource models (`models.py`), `${var}` resolution, Dragonfly spoken-spec expansion (`spec_expander.py`), and atomic `tomlkit` writes (`store.py`), automatically projecting entries into 13 named grammar scopes with background `st_mtime_ns` watching.
+  * **Kaldi `update_list` Parent-Grammar Fix & CCR Isolation**: Patched `KaldiCompiler.update_list` in `registry.py` so rules combining `IntegerRef` with `DictListRef` recompile against `kaldi_rule.parent_grammar` instead of raising `GrammarError: Cannot add list while loaded.`, and kept `WindowSwitchingCCRRule` (`CCRType.GLOBAL`) on `Choice` backed by `resource_registry`.
+  * **Six Pluggable Capture Extractors**: Added foreground context extraction for Windows 11 tabbed File Explorer (lazy COM `ShellTabWindowClass`), browsers (clipboard-preserving URL capture), PowerShell and Windows Terminal (3-tier `$PROFILE` hook, Win32 PEB read under 0.05 ms, and clipboard fallback), VS Code-family IDEs (ADCE first, `Ctrl+K P` fallback), selected snippets, and active apps.
+  * **Out-of-Process PySide2 Dialogs & Test Coverage**: Spawned Quick-Add and Resource Manager dialogs in an isolated child process (`runner_bridge.py`) with immediate reload on exit code `0`. Verified 17 unit, live recognition, and regression tests in `tests/test_resource_registry.py`.
+* **Key Documentation**:
+  * 📖 **[Unified Live TOML Resource Registry Guide](docs/features/resource_registry.md)**
+  * 🏛️ **[Technical Journey & Architecture Log](docs/history/technical_journey.md#1-active-production-unified-live-toml-resource-registry--foreground-context-capture)**
+
+### 2. CLI Editor Launcher & AST Variable Tracker (Active Production - Deployed & Verified, December 2026)
+* **Status (Active Production - Deployed & Verified, commit `3d9c208`)**: Realized [Future Idea 003](docs/future_ideas/003_variable_changer_teardown_and_reliable_editor_navigation_architecture.md), replacing fragile `Win+R` Run-dialog keystrokes, fixed pauses, and `.var_positions.json` disk caching with console-free editor CLI `--goto` subprocess spawning (`editor_launcher.py`) and live `st_mtime`-invalidated Python `ast` symbol scanning (`variable_tracker.py`).
+
+### 3. Named Virtual Desktop Navigation via WinVDA (Active Production - Deployed & Verified, November 2026)
+* **Status (Active Production - Deployed & Verified, commit `b32cf41`)**: Added `WorkspaceNamesRule` (`caster_user_content/rules/global/workspace_names.py`) mapping named Windows Virtual Desktops into a live `DictListRef` synchronized every 5 seconds via `winvda.get_desktops()`, supporting `go/send/move work [space] <workspace>` with camelCase splitting and pronunciation overrides.
+
+### 4. Dynamic Cursor Hardware Compositor & Event-Driven Bridge (Active Production - Deployed & Published, November 2026)
+* **Status (Active Production - Deployed & Published, `caster-plugins` commit `27cba7a`)**: Deployed [`amirf147/dynamic-cursor`](https://github.com/amirf147/dynamic-cursor) (native C++20 32-bit ARGB cursor compositor over `\\.\pipe\dynamic_cursor`) paired with the Caster `dynamic_cursor` plugin, projecting microphone state tints and ADCE semantic focus badges directly onto the Windows hardware cursor.
+
+### 5. Caster Plugins Runtime Consolidation, Plugin Manager GUI, `themed_hud` Retirement, & ADCE Expansion (Active Production - Deployed & Verified, October - November 2026)
+* **Status (Active Production - Deployed & Verified, `caster-plugins` `43175f8`, `ADCE` `2470fa0` & `e152141`)**: Retired the modular PySide2 `themed_hud` plugin to eliminate core `hud_support` monkey-patching and dual TCP IPC overhead; shipped the `plugin_manager` GUI/registry engine; consolidated `DesktopContextProvider` and `NamedPipeTransport` under `plugins/common/`; and expanded ADCE with native virtual desktop awareness, Notepad buffer extraction, and leaf-level web document perception.
+
+---
+
+## Archived Status Update: In-Process UIA Accessibility Backend, WinStasis Two-Pass Window Restoration Engine, & ADCE Transition (October 2026)
+
+> [!NOTE]
+> **Historical Outcome Note (Verified December 2026):** Section 1 below (the pure Python In-Process UIA Accessibility Backend) remained an unbuilt Phase 0 design exploration and was not implemented in Dragonfly or Caster core. Upstream Dragonfly PR #407 closed unmerged, and the out-of-process ADCE service (port 8424 SSE) remained the active production sub-window context authority across Caster, expanding in November 2026 with virtual desktop awareness, web/Notepad extraction, and Dynamic Cursor integration. Section 2 (**WinStasis**) remains active production tooling.
+
+### 1. In-Process UI Automation Accessibility Backend & Sub-Window Context Resolver (Archived Phase 0 Exploration - Not Implemented)
+* **Status (Archived Phase 0 Exploration - Not Implemented; original October 2026 log preserved below)**: Designing and validating a pure Python, in-process accessibility engine embedded directly within Dragonfly and Caster. Completely replaces the out-of-process .NET 10 background service (ADCE on port 8424) and network transport in favor of zero-latency sub-window context resolution with zero external dependencies.
 * **Empirical Validation & Breakthroughs**:
   * **Dual-Apartment Model & Apartment Isolation**: Verified under `py -3.10` that `import comtypes` locks the calling thread into a Single-Threaded Apartment (STA). Implemented strict apartment boundaries: the Win32 hook event plane runs on a dedicated STA thread servicing `SetWinEventHook` with a standard message loop (`GetMessageW` / `DispatchMessageW`), while the UIA query worker runs on a dedicated Multi-Threaded Apartment (MTA) thread initialized via `ole32.CoInitializeEx(None, COINIT_MULTITHREADED)`.
   * **IUIAutomation2 & TransactionTimeout Configuration**: Loaded `UIAutomationCore.dll` under 64-bit Python, instantiating `CUIAutomation8` / `IUIAutomation2` and setting `uia.TransactionTimeout = 500` ms. Bounded transaction timeouts guarantee deterministic failure signaling (`UIA_E_TIMEOUT` / `0x80131505`) against unresponsive external processes without wedging worker threads.
@@ -12,7 +42,7 @@
     3. Replaced the O(N) single-character text walking loop in `UiaAccessibleTextNode._get_offset`, which froze execution for 1.7 seconds on a 3,500-character document, with bounded range queries.
   * **Zero-Latency FuncContext Evaluation**: Publishes immutable frozen dataclass snapshots (`RawFocusedSnapshot`) via atomic reference swap in RAM. Dragonfly `FuncContext` predicates (`is_ide_terminal_focused`, `is_ide_editor_focused`) evaluate during speech onset (`grammar.process_begin`) in < 0.001 ms with zero COM round trips.
 * **Key Documentation**:
-  * 🏛️ **[Technical Journey & Architecture Log](docs/history/technical_journey.md#1-active-focus--incubation-in-process-ui-automation-accessibility-backend--sub-window-context-resolver)**
+  * 🏛️ **[Technical Journey & Architecture Log](docs/history/technical_journey.md)**
   * 🪟 **[Dragonfly UIA Module](https://github.com/dictation-toolbox/dragonfly/blob/298b2f6d27a5205f4be318a4f40cd6f42b087f73/dragonfly/accessibility/uia.py)**
   * 🎙️ **[Caster Sub-Window Contexts](https://github.com/dictation-toolbox/Caster/blob/master/castervoice/lib/contexts.py)**
 
