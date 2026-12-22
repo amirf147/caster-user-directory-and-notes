@@ -17,12 +17,14 @@ class AntigravityAppRule(MappingRule):
     pronunciation = "antigravity"
     mapping = {
         "(show chats) | (hide left)": R(Key("c-b")),
+        "show settings": R(Key("c-comma")),
         "hide right": R(Key("ca-b")),
         "zoom in [<n>]": R(Key("c-equal:%(n)d")),
         "zoom out [<n>]": R(Key("c-minus:%(n)d")),
         "keyboard shorts": R(Key("c-?")),
         "drips": R(Key("c-k, enter")),
         "new chat": R(Key("c-n")),
+        "select model": R(Key("c-slash")),
         # Navigating to projects
         "go <project>": R(Key("cs-k/30") + Text("%(project)s") + Key("enter")),
     }
