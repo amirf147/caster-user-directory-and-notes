@@ -16,6 +16,7 @@ from dragonfly import (
     IntegerRef,
     ShortIntegerRef,
     Choice,
+    DictListRef,
     RunCommand,
 )
 from castervoice.lib.ctrl.mgr.rule_details import RuleDetails
@@ -27,15 +28,12 @@ from datetime import datetime, timedelta
 import subprocess
 
 from caster_user_content.environment_variables import (
-    PATHS,
-    PROGRAM_NAMES,
-    INSERTABLE_TEXT,
-    RUN_COMMANDS,
     GCAL_NOTIFIER_EXE,
     GMAIL_READER_EXE,
     READBACK_EXE,
     CHROME_DEBUG_BAT,
 )
+from caster_user_content.resources import resource_registry
 from caster_user_content.util.display_scaling import (
     set_display_scale,
     scale_up,
@@ -250,16 +248,36 @@ copy and paste it: "
         "start screen copy": R(
             # After pressing alt-tab they pause needs to be separate otherwise it keeps the key combination pressed down
             Key("w-r/30")
-            + Text(f'"{PATHS["screen copy"]}/scrcpy"', pause=0.0)
+            + Text(f'"{resource_registry.get_path("screen copy", default="")}/scrcpy"', pause=0.0)
             + Key("enter/150, a-tab")
             + Pause("50")
             + Key("ws-right/50, w-right:3, a-tab")
         ),
-        "kil enable via cam": R(Key("w-r/30") + Text(RUN_COMMANDS["kill enable via cam"], pause=0.0) + Key("enter")),
-        "restart explorer": R(Key("w-r/30") + Text(RUN_COMMANDS["restart explorer"], pause=0.0) + Key("enter")),
-        "position restore": R(Key("w-r/30") + Text(RUN_COMMANDS["restore window positions"], pause=0.0) + Key("enter")),
-        "position retain": R(Key("w-r/30") + Text(RUN_COMMANDS["save window positions"], pause=0.0) + Key("enter")),
-        "position list": R(Key("w-r/30") + Text(RUN_COMMANDS["list window positions"], pause=0.0) + Key("enter")),
+        "kil enable via cam": R(
+            Key("w-r/30")
+            + Text(resource_registry.get_command("kill enable via cam", default=""), pause=0.0)
+            + Key("enter")
+        ),
+        "restart explorer": R(
+            Key("w-r/30")
+            + Text(resource_registry.get_command("restart explorer", default=""), pause=0.0)
+            + Key("enter")
+        ),
+        "position restore": R(
+            Key("w-r/30")
+            + Text(resource_registry.get_command("restore window positions", default=""), pause=0.0)
+            + Key("enter")
+        ),
+        "position retain": R(
+            Key("w-r/30")
+            + Text(resource_registry.get_command("save window positions", default=""), pause=0.0)
+            + Key("enter")
+        ),
+        "position list": R(
+            Key("w-r/30")
+            + Text(resource_registry.get_command("list window positions", default=""), pause=0.0)
+            + Key("enter")
+        ),
         "computer lock screen":  # Locks the computer via the start menu power button
         R(Key("win/50, tab/30:3/30, right/30, enter/30, enter")),
         # Python Programming
@@ -271,11 +289,11 @@ copy and paste it: "
     }
 
     extras = [
-        Choice("text", INSERTABLE_TEXT),
+        DictListRef("text", resource_registry.dict_list("insertable_text", owner="GlobalNonCCRExtendedRule")),
         Dictation("prompt"),
         IntegerRef("n", 1, 20),
         IntegerRef("n0", 0, 10),
-        Choice("program", PROGRAM_NAMES),
+        DictListRef("program", resource_registry.dict_list("programs", owner="GlobalNonCCRExtendedRule")),
         Choice(
             "n_off_by_one",
             {

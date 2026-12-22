@@ -5,12 +5,12 @@ Copyright (c) 2024-2026 Amir Farhadi
 SPDX-License-Identifier: Apache-2.0
 """
 
-from dragonfly import MappingRule, ShortIntegerRef, Choice
+from dragonfly import MappingRule, ShortIntegerRef, DictListRef
 from castervoice.lib.actions import Key, Text
 from castervoice.lib.ctrl.mgr.rule_details import RuleDetails
 from castervoice.lib.merge.state.short import R
 
-from caster_user_content import environment_variables as ev
+from caster_user_content.resources import resource_registry
 
 
 class AntigravityAppRule(MappingRule):
@@ -30,7 +30,7 @@ class AntigravityAppRule(MappingRule):
     }
     extras = [
         ShortIntegerRef("n", 1, 11),
-        Choice("project", ev.ANTIGRAVITY_PROJECTS),
+        DictListRef("project", resource_registry.dict_list("antigravity_projects", owner="AntigravityAppRule")),
     ]
     defaults = {
         "n": 1,

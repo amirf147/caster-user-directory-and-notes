@@ -9,14 +9,15 @@ Copyright (c) 2024-2026 Amir Farhadi
 SPDX-License-Identifier: LGPL-3.0-or-later
 """
 
-from dragonfly import MappingRule, IntegerRef, Choice, Dictation, Repeat, Function, Pause, Mouse
+from dragonfly import MappingRule, IntegerRef, Choice, DictListRef, Dictation, Repeat, Function, Pause, Mouse
 from castervoice.lib.actions import Key, Text
 from castervoice.lib.merge.state.short import R
 from castervoice.lib.ctrl.mgr.rule_details import RuleDetails
 from castervoice.lib.temporary import Store, Retrieve
 from castervoice.lib import utilities
 
-from caster_user_content.environment_variables import PATHS, WEBSITES, INSERTABLE_TEXT, RESUME
+from caster_user_content.environment_variables import RESUME
+from caster_user_content.resources import resource_registry
 from caster_user_content.util.generate_rdescript import generate_rdescript
 from caster_user_content.util.text import text_to_clipboard
 
@@ -38,9 +39,10 @@ def _search_youtube(query):
 
 def _save_to_job_postings():
     try:
+        job_postings_dir = resource_registry.get_path("job postings", default="")
         # Check if directory exists
-        if not os.path.exists(PATHS["job postings"]):
-            print(f"Error: Directory does not exist: {PATHS['job postings']}")
+        if not job_postings_dir or not os.path.exists(job_postings_dir):
+            print(f"Error: Directory does not exist: {job_postings_dir}")
             return
 
         content = pyperclip.paste()
@@ -61,7 +63,7 @@ def _save_to_job_postings():
                 [
                     sys.executable,
                     script_path,
-                    PATHS["job postings"],
+                    job_postings_dir,
                     "--always-on-top",  # Add this flag to be handled in save_to_text.py
                 ],
                 stdin=subprocess.PIPE,
@@ -338,9 +340,9 @@ class FirefoxExtendedRule(MappingRule):
                 "thirty": "22",
             },
         ),
-        Choice("website", WEBSITES),
+        DictListRef("website", resource_registry.dict_list("websites", owner="FirefoxExtendedRule")),
         Dictation("query"),
-        Choice("text", INSERTABLE_TEXT),
+        DictListRef("text", resource_registry.dict_list("insertable_text", owner="FirefoxExtendedRule")),
     ]
     defaults = {
         "n": 1,

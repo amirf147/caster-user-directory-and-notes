@@ -5,21 +5,22 @@ Copyright (c) 2024-2026 Amir Farhadi
 SPDX-License-Identifier: Apache-2.0
 """
 
-from dragonfly import Function, Choice, Dictation, MappingRule, Pause, ShortIntegerRef, Mimic
+from dragonfly import Function, Choice, DictListRef, Dictation, MappingRule, Pause, ShortIntegerRef, Mimic
 
 from castervoice.lib.actions import Key
 from castervoice.lib.actions import Text
 from castervoice.lib.ctrl.mgr.rule_details import RuleDetails
 from castervoice.lib.merge.state.short import R
 
-from caster_user_content.environment_variables import PATHS, EXECUTABLES, POWERSHELL_COMMIT_PROMPT_BUILDER
+from caster_user_content.environment_variables import POWERSHELL_COMMIT_PROMPT_BUILDER
+from caster_user_content.resources import resource_registry
 from caster_user_content.rules.apps.cli import cli_support
 from caster_user_content.util.generate_rdescript import generate_rdescript
 from caster_user_content.util.powershell_context import is_powershell_active
 from caster_user_content.util.text import text_to_clipboard
 
-PYTHON_12 = EXECUTABLES["pi twelve"]
-PYTHON_10 = EXECUTABLES["pi ten"]
+PYTHON_12 = resource_registry.get_command("pi twelve", default="python")
+PYTHON_10 = resource_registry.get_command("pi ten", default="py -3.10")
 # PYTHON_8 = EXECUTABLES["pi eight"]
 
 
@@ -122,7 +123,9 @@ class PowershellRule(MappingRule):
         ),
         # Java uml reverse mapper
         "java uml": R(
-            Text(f'java -cp "{PATHS["java u m l"]}" com.iluwatar.urm.DomainMapperCli -p main -s mermaid -f classes.mmd')
+            Text(
+                f'java -cp "{resource_registry.get_path("java u m l", default="")}" com.iluwatar.urm.DomainMapperCli -p main -s mermaid -f classes.mmd'
+            )
             + Key("left:30")
         ),
         # Policies/Permissions
@@ -213,7 +216,7 @@ class PowershellRule(MappingRule):
         "you add git": R(Text("uv add git+")),
     }
     extras = [
-        Choice("path", PATHS),
+        DictListRef("path", resource_registry.dict_list("cli_paths", owner="PowershellRule")),
         Choice("ollama_command", cli_support.OLLAMA_COMMANDS),
         Choice("docker_command", cli_support.DOCKER_COMMANDS),
         Choice("list_command", cli_support.LIST_COMMANDS),

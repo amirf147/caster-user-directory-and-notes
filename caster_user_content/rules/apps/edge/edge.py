@@ -5,13 +5,13 @@ Copyright (c) 2024-2026 Amir Farhadi
 SPDX-License-Identifier: Apache-2.0
 """
 
-from dragonfly import MappingRule, IntegerRef, Repeat, Choice, Dictation, Function, Pause
+from dragonfly import MappingRule, IntegerRef, Repeat, DictListRef, Dictation, Function, Pause
 from castervoice.lib.actions import Key, Text
 from castervoice.lib.merge.state.short import R
 from castervoice.lib.ctrl.mgr.rule_details import RuleDetails
 from castervoice.lib.temporary import Store, Retrieve
 from castervoice.lib import utilities
-from caster_user_content import environment_variables as ev
+from caster_user_content.resources import resource_registry
 
 
 class EdgeRule(MappingRule):
@@ -87,7 +87,7 @@ class EdgeRule(MappingRule):
 
     extras = [
         IntegerRef("n", 1, 9),
-        Choice("website", ev.WEBSITES),
+        DictListRef("website", resource_registry.dict_list("websites", owner="EdgeRule")),
         Dictation("query"),
     ]
 

@@ -20,7 +20,7 @@ import win32api
 import win32con
 import win32gui
 import win32process
-from caster_user_content.environment_variables import WINDOWS_APP_NAMES
+from caster_user_content.resources import resource_registry
 from castervoice.lib import printer
 from castervoice.lib.actions import Key
 from pywinauto import Desktop
@@ -41,9 +41,25 @@ except ImportError:
     PYVDA_AVAILABLE = False
     print("WARNING: pyvda not installed. Workspace awareness will be disabled. Run: pip install pyvda")
 
-# Define application groups by their window title identifiers for tab switching
-CTRL_TAB_APPS = ["Waterfox", "Firefox", "Windows Terminal"]
-CTRL_PGDN_APPS = ["Windsurf", "Cursor", "VSCodium", "Visual Studio Code", "Antigravity IDE"]
+# Fallback application groups used only when `data/resources.toml` has no entries yet.
+_DEFAULT_CTRL_TAB_APPS = ["Waterfox", "Firefox", "Windows Terminal"]
+_DEFAULT_CTRL_PGDN_APPS = ["Windsurf", "Cursor", "VSCodium", "Visual Studio Code", "Antigravity IDE"]
+_DEFAULT_WINDOWS_APP_NAMES = set(
+    _DEFAULT_CTRL_TAB_APPS + _DEFAULT_CTRL_PGDN_APPS + ["File Explorer", "Windows PowerShell"]
+)
+
+
+def _get_ctrl_tab_apps() -> List[str]:
+    return resource_registry.get_tab_switch_apps("ctrl_tab") or _DEFAULT_CTRL_TAB_APPS
+
+
+def _get_ctrl_pgdn_apps() -> List[str]:
+    return resource_registry.get_tab_switch_apps("ctrl_pgdn") or _DEFAULT_CTRL_PGDN_APPS
+
+
+def _get_windows_app_names():
+    return resource_registry.get_windows_app_names() or _DEFAULT_WINDOWS_APP_NAMES
+
 
 _SEPARATORS = (" - ", " – ", " — ")
 
@@ -250,7 +266,7 @@ def extract_app_name(caption: str) -> str:
 
     cleaned = re.sub(r"^administrator:\s*", "", cleaned, flags=re.IGNORECASE).strip()
 
-    for name in sorted(WINDOWS_APP_NAMES, key=len, reverse=True):
+    for name in sorted(_get_windows_app_names(), key=len, reverse=True):
         if name.lower() in cleaned.lower():
             return name
 
@@ -596,9 +612,9 @@ os_env = WindowsOSAdapter()
 
 
 def get_window_type(title: str) -> Optional[str]:
-    if any(app in title for app in CTRL_TAB_APPS):
+    if any(app in title for app in _get_ctrl_tab_apps()):
         return "ctrl_tab"
-    if any(app in title for app in CTRL_PGDN_APPS):
+    if any(app in title for app in _get_ctrl_pgdn_apps()):
         return "ctrl_pgdn"
     return None
 
@@ -684,7 +700,11 @@ def switch_to_app(app_name, instance: int = 1) -> bool:
         app_matched = extract_app_name(title_text).lower() in app_names_lc
         if not app_matched:
             exe_name = os_env.get_window_exe_name(hwnd)
-            if exe_name in ("windowsterminal.exe", "wt.exe") and any(
+            exe_map = resource_registry.get_exe_match_map()
+            candidates = exe_map.get(exe_name, [])
+            if candidates and any(a in candidates for a in app_names_lc):
+                app_matched = True
+            elif exe_name in ("windowsterminal.exe", "wt.exe") and any(
                 a in ("windows terminal", "terminal") for a in app_names_lc
             ):
                 app_matched = True

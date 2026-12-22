@@ -13,7 +13,8 @@ from castervoice.lib.merge.mergerule import MergeRule
 from castervoice.lib.const import CCRType
 
 from caster_user_content.util import app_switcher
-from caster_user_content.environment_variables import WINDOWS_APP_ALIASES, WINDOW_ALIASES
+from caster_user_content.environment_variables import WINDOW_ALIASES
+from caster_user_content.resources import resource_registry
 
 
 def _switch_to_app(app_name, instance):
@@ -39,7 +40,10 @@ class WindowSwitchingCCRRule(MergeRule):
         Choice("predefined_alias", {a: a for a in WINDOW_ALIASES}),
         Dictation("dictated_alias"),
         ShortIntegerRef("instance", 1, 10),
-        Choice("app_name", WINDOWS_APP_ALIASES),
+        # CCRType.GLOBAL rules are merged into every app CCR grammar; Dragonfly's
+        # KaldiCompiler.update_list() cannot safely share a single DictList across
+        # multiple loaded grammars. Use Choice backed by resource_registry instead.
+        Choice("app_name", resource_registry.get_projection("windows_app_aliases")),
     ]
     defaults = {
         "instance": 1,

@@ -5,12 +5,12 @@ Copyright (c) 2024-2026 Amir Farhadi
 SPDX-License-Identifier: Apache-2.0
 """
 
-from dragonfly import Choice, Dictation, MappingRule, Mimic, Pause, ShortIntegerRef
+from dragonfly import DictListRef, Dictation, MappingRule, Mimic, Pause, ShortIntegerRef
 from castervoice.lib.actions import Key, Text
 from castervoice.lib.ctrl.mgr.rule_details import RuleDetails
 from castervoice.lib.merge.state.short import R
 
-from caster_user_content import environment_variables as ev
+from caster_user_content.resources import resource_registry
 
 
 class AntigravityIDERule(MappingRule):
@@ -58,7 +58,7 @@ class AntigravityIDERule(MappingRule):
     extras = [
         ShortIntegerRef("n", 1, 101),
         Dictation("text"),
-        Choice("file", ev.CASTER_FILE_NAMES),
+        DictListRef("file", resource_registry.dict_list("caster_file_names", owner="AntigravityIDERule")),
     ]
     defaults = {
         "n": 1,

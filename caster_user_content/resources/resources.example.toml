@@ -1,0 +1,63 @@
+# Example schema for Caster's Unified Resource Registry.
+# Copy or generate your untracked local store at `data/resources.toml` using:
+#   py -3.10 scripts/migrate_env_to_resources.py
+
+schema_version = 1
+
+[variables]
+caster_user = "${LOCALAPPDATA}/caster"
+rules = "${caster_user}/caster_user_content/rules"
+documents = "${USERPROFILE}/Documents"
+downloads = "${USERPROFILE}/Downloads"
+
+[[directories]]
+id = "caster_rules"
+spoken = ["caster rules", "rules"]
+path = "${rules}"
+scopes = ["cli", "explorer"]
+
+[[directories]]
+id = "documents"
+spoken = ["[my] documents"]
+path = "${documents}"
+scopes = ["cli", "explorer"]
+
+[[files]]
+id = "rule_vscode"
+spoken = ["vs code"]
+path = "${rules}/apps/vscode/vscode.py"
+category = "caster"
+scopes = ["editor", "ide_quick_open"]
+
+[[websites]]
+id = "github"
+spoken = ["(github | git hub)"]
+url = "https://github.com/"
+category = "dev"
+
+[[applications]]
+id = "waterfox"
+display_name = "Waterfox"
+window_titles = ["Waterfox"]
+window_aliases = ["webs"]
+exe_names = ["waterfox.exe"]
+tab_switch_mode = "ctrl_tab"
+platform = "windows"
+
+[[commands]]
+id = "python_310"
+spoken = ["pi ten"]
+command = "py -3.10"
+shell_scopes = ["powershell", "cmd"]
+
+[[projects]]
+id = "caster"
+spoken = ["caster"]
+repo_name = "caster"
+antigravity_name = "caster"
+
+[[snippets]]
+id = "example_email"
+spoken = ["email"]
+text = "<username>@example.com"
+category = "contact"

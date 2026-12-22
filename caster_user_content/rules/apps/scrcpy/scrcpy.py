@@ -5,7 +5,7 @@ Copyright (c) 2024-2026 Amir Farhadi
 SPDX-License-Identifier: Apache-2.0
 """
 
-from dragonfly import Choice, MappingRule, Pause
+from dragonfly import DictListRef, MappingRule, Pause
 
 from castervoice.lib.actions import Key, Mouse
 
@@ -14,6 +14,7 @@ from castervoice.lib.ctrl.mgr.rule_details import RuleDetails
 from castervoice.lib.merge.state.short import R
 
 from caster_user_content import environment_variables as ev
+from caster_user_content.resources import resource_registry
 
 
 class ScreenCopyRule(MappingRule):
@@ -52,7 +53,7 @@ class ScreenCopyRule(MappingRule):
         ),
     }
     extras = [
-        Choice("app", ev.APP_NAMES),
+        DictListRef("app", resource_registry.dict_list("phone_apps", owner="ScreenCopyRule")),
     ]
     defaults = {}
 

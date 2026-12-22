@@ -5,7 +5,7 @@ Copyright (c) 2024-2026 Amir Farhadi
 SPDX-License-Identifier: Apache-2.0
 """
 
-from dragonfly import Choice, MappingRule, Pause, Mimic
+from dragonfly import Choice, DictListRef, MappingRule, Pause, Mimic
 
 from castervoice.lib.actions import Key
 
@@ -13,7 +13,7 @@ from castervoice.lib.actions import Text
 from castervoice.lib.ctrl.mgr.rule_details import RuleDetails
 from castervoice.lib.merge.state.short import R
 
-from caster_user_content import environment_variables as ev
+from caster_user_content.resources import resource_registry
 from caster_user_content.rules.apps.cli import cli_support
 
 
@@ -34,7 +34,7 @@ class CommandLineRule(MappingRule):
         ),
     }
     extras = [
-        Choice("path", ev.PATHS),
+        DictListRef("path", resource_registry.dict_list("cli_paths", owner="CommandLineRule")),
         Choice("python_command", cli_support.PYTHON_COMMANDS),
     ]
     defaults = {}

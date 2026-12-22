@@ -10,7 +10,7 @@ Copyright (c) 2024-2026 Amir Farhadi
 SPDX-License-Identifier: LGPL-3.0-or-later
 """
 
-from dragonfly import Dictation, MappingRule, ShortIntegerRef, Choice
+from dragonfly import Dictation, MappingRule, ShortIntegerRef, DictListRef
 
 from castervoice.lib.actions import Key
 
@@ -18,7 +18,7 @@ from castervoice.lib.actions import Text
 from castervoice.lib.ctrl.mgr.rule_details import RuleDetails
 from castervoice.lib.merge.state.short import R
 
-from caster_user_content import environment_variables as ev
+from caster_user_content.resources import resource_registry
 
 
 class FileDialogRule(MappingRule):
@@ -47,7 +47,7 @@ class FileDialogRule(MappingRule):
     extras = [
         ShortIntegerRef("n", 1, 10),
         Dictation("text"),
-        Choice("path", ev.FILE_EXPLORER_PATHS),
+        DictListRef("path", resource_registry.dict_list("explorer_paths", owner="FileDialogRule")),
     ]
     defaults = {
         "n": 1,

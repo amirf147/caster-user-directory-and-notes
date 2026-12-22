@@ -8,12 +8,13 @@ Copyright (c) 2024-2026 Amir Farhadi
 SPDX-License-Identifier: Apache-2.0
 """
 
-from dragonfly import Choice, Function, MappingRule
+from dragonfly import Choice, DictListRef, Function, MappingRule
 from castervoice.lib import printer
 from castervoice.lib.ctrl.mgr.rule_details import RuleDetails
 from castervoice.lib.merge.state.short import R
 
 from caster_user_content import environment_variables as ev
+from caster_user_content.resources import resource_registry
 from caster_user_content.util import editor_launcher, variable_tracker
 
 
@@ -40,7 +41,7 @@ class EditorCommandsRule(MappingRule):
         "modify <env_var>": R(Function(go_to_variable)),
     }
     extras = [
-        Choice("file_path", ev.CASTER_FILE_PATHS),
+        DictListRef("file_path", resource_registry.dict_list("caster_file_paths", owner="EditorCommandsRule")),
         Choice("env_var", ev.ENVIRONMENT_VARIABLES),
     ]
     defaults = {}

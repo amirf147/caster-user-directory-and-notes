@@ -5,7 +5,7 @@ Copyright (c) 2024-2026 Amir Farhadi
 SPDX-License-Identifier: Apache-2.0
 """
 
-from dragonfly import IntegerRef, Choice
+from dragonfly import IntegerRef, Choice, DictListRef
 
 from castervoice.lib.actions import Key, Text
 
@@ -14,7 +14,7 @@ from castervoice.lib.ctrl.mgr.rule_details import RuleDetails
 from castervoice.lib.merge.mergerule import MergeRule
 from castervoice.lib.merge.state.short import R
 
-from caster_user_content import environment_variables as ev
+from caster_user_content.resources import resource_registry
 
 
 class WriterCCR(MergeRule):
@@ -113,7 +113,7 @@ class WriterCCR(MergeRule):
                 "fifty": 49,
             },
         ),
-        Choice("text", ev.INSERTABLE_TEXT),
+        DictListRef("text", resource_registry.dict_list("insertable_text", owner="WriterCCR")),
     ]
     defaults = {}
 

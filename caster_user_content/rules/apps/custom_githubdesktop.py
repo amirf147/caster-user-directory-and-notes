@@ -9,14 +9,14 @@ Copyright (c) 2024-2026 Amir Farhadi
 SPDX-License-Identifier: LGPL-3.0-or-later
 """
 
-from dragonfly import Repeat, MappingRule, ShortIntegerRef, Choice, Pause
+from dragonfly import Repeat, MappingRule, ShortIntegerRef, DictListRef, Pause
 
 from castervoice.lib.actions import Key, Text
 
 from castervoice.lib.ctrl.mgr.rule_details import RuleDetails
 from castervoice.lib.merge.state.short import R
 
-from caster_user_content.environment_variables import GITHUB_REPOS
+from caster_user_content.resources import resource_registry
 
 
 class CustomGitHubDeskRule(MappingRule):
@@ -55,7 +55,7 @@ class CustomGitHubDeskRule(MappingRule):
     }
     extras = [
         ShortIntegerRef("n", 1, 10),
-        Choice("repository", GITHUB_REPOS),
+        DictListRef("repository", resource_registry.dict_list("github_repos", owner="CustomGitHubDeskRule")),
     ]
     defaults = {"n": 1}
 

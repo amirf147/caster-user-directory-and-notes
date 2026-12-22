@@ -9,7 +9,7 @@ Copyright (c) 2024-2026 Amir Farhadi
 SPDX-License-Identifier: LGPL-3.0-or-later
 """
 
-from dragonfly import Function, Repeat, Choice, Dictation, MappingRule, Pause, ShortIntegerRef
+from dragonfly import Function, Repeat, Choice, DictListRef, Dictation, MappingRule, Pause, ShortIntegerRef
 
 from castervoice.lib.actions import Key, Mouse
 
@@ -18,7 +18,7 @@ from castervoice.lib.actions import Text
 from castervoice.lib.ctrl.mgr.rule_details import RuleDetails
 from castervoice.lib.merge.state.short import R
 
-from caster_user_content import environment_variables as ev
+from caster_user_content.resources import resource_registry
 
 
 def _find_nth_token(text, n, direction):
@@ -286,7 +286,7 @@ class CustomVSCodeRule(MappingRule):
                 "sixth": "6",
             },
         ),
-        Choice("file", ev.CASTER_FILE_NAMES),
+        DictListRef("file", resource_registry.dict_list("caster_file_names", owner="CustomVSCodeRule")),
     ]
     defaults = {"n": 1, "ln2": "", "mim": "", "text": ""}
 

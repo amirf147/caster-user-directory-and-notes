@@ -5,7 +5,7 @@ Copyright (c) 2024-2026 Amir Farhadi
 SPDX-License-Identifier: Apache-2.0
 """
 
-from dragonfly import Choice
+from dragonfly import DictListRef
 
 from castervoice.lib.actions import Key, Text
 
@@ -14,7 +14,7 @@ from castervoice.lib.ctrl.mgr.rule_details import RuleDetails
 from castervoice.lib.merge.mergerule import MergeRule
 from castervoice.lib.merge.state.short import R
 
-from caster_user_content import environment_variables as ev
+from caster_user_content.resources import resource_registry
 from caster_user_content.util.powershell_context import is_powershell_active
 
 
@@ -31,7 +31,7 @@ class PowershellCCRRule(MergeRule):
         # "ghost": R(Key("G, O, enter")),
     }
     extras = [
-        Choice("exe", ev.EXECUTABLES),
+        DictListRef("exe", resource_registry.dict_list("executables", owner="PowershellCCRRule")),
     ]
 
 
