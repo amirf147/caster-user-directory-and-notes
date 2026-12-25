@@ -8,7 +8,7 @@ on:
 
 jobs:
   validate:
-    name: Validate Rules & Formatting
+    name: Validate Rules, Formatting & Tests
     runs-on: windows-latest
 
     steps:
@@ -20,16 +20,19 @@ jobs:
         with:
           python-version: '3.10'
 
-      - name: Install Linting & Formatting Tools
+      - name: Install Validation & Test Dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install ruff
+          pip install ruff pytest tomlkit pyperclip dragonfly2 pywin32 pywinauto
 
       - name: Lint Python Code (Ruff)
-        run: ruff check caster_user_content scripts
+        run: ruff check caster_user_content scripts tests
 
       - name: Verify Formatting (Ruff Format)
-        run: ruff format --check caster_user_content scripts
+        run: ruff format --check caster_user_content scripts tests
+
+      - name: Run Unit Tests (Pytest)
+        run: pytest -v
 
       - name: Run Absolute Path Checker
         run: python scripts/check_absolute_paths.py

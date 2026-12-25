@@ -56,7 +56,7 @@ When resolving conflicting information within this repository, adhere to the fol
 | **Visual Feedback & Plugin Runtime** | `caster_user_content/plugins/` (`taskbar_hud`, `dynamic_cursor`, `plugin_manager`, `adce`, `common`) & `castervoice/plugins/standard_hud/` | [`docs/caster_hud/012`](../caster_hud/012_taskbar_hud_windhawk_mod_and_caster_bridge_explainer.md), [`docs/caster_hud/015`](../caster_hud/015_foundational_plugin_system_and_hud_modularization.md), [`docs/caster_hud/016`](../caster_hud/016_automated_rule_catalog_and_adce_context_resolution.md) | Active / Production (`themed_hud` retired Nov 2026; shared `DesktopContextProvider` & `NamedPipeTransport` in `plugins/common/`) |
 | **Native HUD Process Lifecycle** | `castervoice/asynch/hud_support.py`, `castervoice/asynch/process_lifecycle.py` | [`docs/caster_hud/017`](../caster_hud/017_native_hud_process_lifecycle_and_plugin_decoupling.md) | Active / Production (`ProcessStrategy`, Win32 Job Objects, Auto-Recovery) |
 | **Engine Mic Observer Pattern** | `castervoice/lib/ctrl/mgr/engine_manager.py` | [`docs/caster_hud/017`](../caster_hud/017_native_hud_process_lifecycle_and_plugin_decoupling.md) | Active / Production (`register_mic_mode_listener` observer callbacks) |
-| **Foot Pedal Integration** | [`caster_user_content/rules/caster_toggle_mic_key.py`](../../caster_user_content/rules/caster_toggle_mic_key.py) | [`docs/features/foot_pedal.md`](../features/foot_pedal.md) | Active / Production |
+| **Foot Pedal Integration** | [`caster_user_content/plugins/foot_pedal_ipc.py`](../../caster_user_content/plugins/foot_pedal_ipc.py) | [`docs/features/foot_pedal.md`](../features/foot_pedal.md) | Active / Production (`PluginBase` XML-RPC IPC bridge) |
 
 ### B. External Subsystem Integrations
 

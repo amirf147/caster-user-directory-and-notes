@@ -4,7 +4,7 @@
 
 # Olympus RS31H Foot Pedal Control & XML-RPC IPC Bridge
 
-[foot_pedal.ahk](../../foot_pedal.ahk) provides advanced control for the Olympus RS31H USB foot pedal, paired with a background Python XML-RPC server ([caster_toggle_mic_key.py](../../caster_user_content/rules/caster_toggle_mic_key.py)) for thread-safe, hands-free Caster microphone toggling.
+[foot_pedal.ahk](../../foot_pedal.ahk) provides advanced control for the Olympus RS31H USB foot pedal, paired with a lifecycle-managed Python XML-RPC `PluginBase` plugin ([foot_pedal_ipc.py](../../caster_user_content/plugins/foot_pedal_ipc.py)) for thread-safe, hands-free Caster microphone toggling.
 
 It solves common hardware issues like button "bouncing" and key repetition by implementing a robust debouncing and polling state machine to distinguish between tap, hold, long-press, and multi-pedal chord combinations.
 
@@ -21,14 +21,14 @@ graph TD
     C -- Toggle State --> D[Microphone ON / SLEEPING]
 ```
 
-### 1. Python XML-RPC Server ([caster_toggle_mic_key.py](../../caster_user_content/rules/caster_toggle_mic_key.py))
-Located in [caster_toggle_mic_key.py](../../caster_user_content/rules/caster_toggle_mic_key.py).
+### 1. Python XML-RPC Plugin ([foot_pedal_ipc.py](../../caster_user_content/plugins/foot_pedal_ipc.py))
+Located in [foot_pedal_ipc.py](../../caster_user_content/plugins/foot_pedal_ipc.py) and enabled via `foot_pedal_ipc = true` under `[plugins]` in `settings/settings.toml`.
 
-* Automatically loaded by Caster from the user rules directory.
-* Runs a daemon `SimpleXMLRPCServer` thread listening on `127.0.0.1:8341`.
+* Discovered and lifecycle-managed (`initialize`, `start`, `stop`) by Caster's `PluginManager`.
+* Runs a daemon `SimpleXMLRPCServer` thread (`allow_reuse_address = True`) listening on `127.0.0.1:8341` (configurable via `[plugins.foot_pedal_ipc]` `host` and `port`).
 * Exposes the RPC method `toggle_mic_mode`.
-* **Thread Safety**: When invoked, the server schedules a callback on Dragonfly's main execution loop using `engine.create_timer(..., 0.05)`. This ensures safe state transitions when toggling Caster Nexus between `active` and `sleeping`.
-* **Reload Safety**: Intercepts Caster module reloads to cleanly stop any existing server thread before binding a new instance to port `8341`.
+* **Thread Safety**: When invoked, the plugin schedules a callback on Dragonfly's main execution loop using `engine.create_timer(..., 0.001)`. This ensures safe state transitions when toggling Caster Nexus between `on` and `sleeping`.
+* **Shutdown & Reload Safety**: `FootPedalIpcPlugin.stop()` cleanly shuts down and closes the socket server during Caster teardown or plugin reload.
 
 ### 2. AutoHotkey v2 Client Integration ([foot_pedal.ahk](../../foot_pedal.ahk))
 Located in [foot_pedal.ahk](../../foot_pedal.ahk).
@@ -84,6 +84,6 @@ All timing thresholds and network endpoints can be customized in their respectiv
 * `Scroll_HoldDelay`: Hold duration in ms before continuous scrolling starts (default: `250` ms).
 * `Scroll_RepeatRate`: Interval in ms between scroll steps during a hold (default: `50` ms).
 
-### Python XML-RPC Server ([caster_toggle_mic_key.py](../../caster_user_content/rules/caster_toggle_mic_key.py))
-* `RPC_HOST`: Default loopback host `127.0.0.1`.
-* `RPC_PORT`: Default port `8341`.
+### Python XML-RPC Plugin ([foot_pedal_ipc.py](../../caster_user_content/plugins/foot_pedal_ipc.py))
+* `DEFAULT_RPC_HOST` / `host`: Default loopback host `127.0.0.1`.
+* `DEFAULT_RPC_PORT` / `port`: Default port `8341`.

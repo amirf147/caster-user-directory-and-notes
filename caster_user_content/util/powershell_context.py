@@ -13,10 +13,10 @@ supporting:
    specifically verifying that the focused terminal is running PowerShell.
 """
 
-import ctypes
-from ctypes import wintypes
 import time
 from typing import Optional
+
+from caster_user_content.util.win32_process import get_descendant_processes, get_window_pid
 
 POWERSHELL_HOST_EXECUTABLES = [
     "powershell",
@@ -52,36 +52,13 @@ TERMINAL_HOST_NAMES = frozenset(
 )
 
 
-# Toolhelp32 process snapshot structure for child process inspection
-class _PROCESSENTRY32(ctypes.Structure):
-    _fields_ = [
-        ("dwSize", wintypes.DWORD),
-        ("cntUsage", wintypes.DWORD),
-        ("th32ProcessID", wintypes.DWORD),
-        ("th32DefaultHeapID", ctypes.c_size_t),
-        ("th32ModuleID", wintypes.DWORD),
-        ("cntThreads", wintypes.DWORD),
-        ("th32ParentProcessID", wintypes.DWORD),
-        ("pcPriClassBase", wintypes.LONG),
-        ("dwFlags", wintypes.DWORD),
-        ("szExeFile", ctypes.c_char * 260),
-    ]
-
-
 _CHILD_CACHE = {}  # {root_pid: (has_ps_descendant: bool, timestamp: float)}
 _CACHE_TTL = 0.5  # 500 ms TTL for near-zero latency repeated recognition queries
 
 
 def _get_window_pid(handle: Optional[int]) -> Optional[int]:
     """Retrieves the process ID associated with a Win32 window handle."""
-    if not handle:
-        return None
-    try:
-        pid = wintypes.DWORD()
-        res = ctypes.windll.user32.GetWindowThreadProcessId(handle, ctypes.byref(pid))
-        return pid.value if (res and pid.value > 0) else None
-    except Exception:
-        return None
+    return get_window_pid(handle)
 
 
 def _has_powershell_descendant_process(root_pid: int) -> bool:
@@ -92,45 +69,7 @@ def _has_powershell_descendant_process(root_pid: int) -> bool:
         if now - ts < _CACHE_TTL:
             return cached_result
 
-    found = False
-    try:
-        # TH32CS_SNAPPROCESS = 0x00000002
-        h_snap = ctypes.windll.kernel32.CreateToolhelp32Snapshot(0x00000002, 0)
-        if h_snap != -1:
-            pe = _PROCESSENTRY32()
-            pe.dwSize = ctypes.sizeof(_PROCESSENTRY32)
-            children_map = {}
-            exe_map = {}
-            if ctypes.windll.kernel32.Process32First(h_snap, ctypes.byref(pe)):
-                while True:
-                    pid = pe.th32ProcessID
-                    ppid = pe.th32ParentProcessID
-                    exe = pe.szExeFile.decode("utf-8", errors="ignore").lower()
-                    children_map.setdefault(ppid, []).append(pid)
-                    exe_map[pid] = exe
-                    if not ctypes.windll.kernel32.Process32Next(h_snap, ctypes.byref(pe)):
-                        break
-            ctypes.windll.kernel32.CloseHandle(h_snap)
-
-            # Traverse descendants from root_pid
-            queue = [root_pid]
-            visited = set()
-            while queue:
-                current = queue.pop(0)
-                if current in visited:
-                    continue
-                visited.add(current)
-                for child_pid in children_map.get(current, []):
-                    child_exe = exe_map.get(child_pid, "")
-                    if "pwsh" in child_exe or "powershell" in child_exe:
-                        found = True
-                        break
-                    queue.append(child_pid)
-                if found:
-                    break
-    except Exception:
-        found = False
-
+    found = any("pwsh" in exe or "powershell" in exe for _, exe in get_descendant_processes(root_pid))
     _CHILD_CACHE[root_pid] = (found, now)
     return found
 

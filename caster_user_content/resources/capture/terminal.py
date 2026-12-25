@@ -14,8 +14,6 @@ Resolution tiers:
 
 from __future__ import annotations
 
-import ctypes
-from ctypes import wintypes
 import json
 import os
 from pathlib import Path
@@ -38,6 +36,7 @@ from caster_user_content.resources.capture.base import (
     wait_for_clipboard_change,
 )
 from caster_user_content.resources.models import CapturedResource
+from caster_user_content.util.win32_process import get_descendant_processes, read_process_peb_cwd
 
 _TERMINAL_EXES = frozenset(
     {
@@ -64,130 +63,14 @@ def default_cwd_hook_path() -> Path:
     return Path(__file__).resolve().parents[3] / "data" / "terminal_cwd.json"
 
 
-class _PROCESSENTRY32(ctypes.Structure):
-    _fields_ = [
-        ("dwSize", wintypes.DWORD),
-        ("cntUsage", wintypes.DWORD),
-        ("th32ProcessID", wintypes.DWORD),
-        ("th32DefaultHeapID", ctypes.c_size_t),
-        ("th32ModuleID", wintypes.DWORD),
-        ("cntThreads", wintypes.DWORD),
-        ("th32ParentProcessID", wintypes.DWORD),
-        ("pcPriClassBase", wintypes.LONG),
-        ("dwFlags", wintypes.DWORD),
-        ("szExeFile", ctypes.c_char * 260),
-    ]
-
-
-class _PBI(ctypes.Structure):
-    _fields_ = [
-        ("Reserved1", ctypes.c_void_p),
-        ("PebBaseAddress", ctypes.c_void_p),
-        ("Reserved2", ctypes.c_void_p * 2),
-        ("UniqueProcessId", ctypes.c_size_t),
-        ("Reserved3", ctypes.c_void_p),
-    ]
-
-
-class _UNICODE_STRING(ctypes.Structure):
-    _fields_ = [
-        ("Length", wintypes.USHORT),
-        ("MaximumLength", wintypes.USHORT),
-        ("Buffer", ctypes.c_void_p),
-    ]
-
-
 def _get_descendant_processes(root_pid: int) -> List[Tuple[int, str]]:
     """Return `(pid, exe_name_lower)` pairs for all descendants of `root_pid`."""
-    if not root_pid:
-        return []
-    result: List[Tuple[int, str]] = []
-    try:
-        # TH32CS_SNAPPROCESS = 0x00000002
-        h_snap = ctypes.windll.kernel32.CreateToolhelp32Snapshot(0x00000002, 0)
-        if h_snap == -1:
-            return []
-        try:
-            pe = _PROCESSENTRY32()
-            pe.dwSize = ctypes.sizeof(_PROCESSENTRY32)
-            children_map: Dict[int, List[int]] = {}
-            exe_map: Dict[int, str] = {}
-            if ctypes.windll.kernel32.Process32First(h_snap, ctypes.byref(pe)):
-                while True:
-                    children_map.setdefault(pe.th32ParentProcessID, []).append(pe.th32ProcessID)
-                    exe_map[pe.th32ProcessID] = pe.szExeFile.decode("utf-8", errors="ignore").lower()
-                    if not ctypes.windll.kernel32.Process32Next(h_snap, ctypes.byref(pe)):
-                        break
-        finally:
-            ctypes.windll.kernel32.CloseHandle(h_snap)
-
-        queue = [root_pid]
-        visited = set()
-        while queue:
-            cur = queue.pop(0)
-            if cur in visited:
-                continue
-            visited.add(cur)
-            for child in children_map.get(cur, []):
-                result.append((child, exe_map.get(child, "")))
-                queue.append(child)
-    except Exception:
-        return []
-    return result
+    return get_descendant_processes(root_pid)
 
 
 def read_peb_cwd(pid: int) -> Optional[str]:
     """Read a 64-bit Windows process's Win32 PEB `CurrentDirectory.DosPath`."""
-    if not pid:
-        return None
-    try:
-        # PROCESS_QUERY_INFORMATION (0x0400) | PROCESS_VM_READ (0x0010)
-        h_proc = ctypes.windll.kernel32.OpenProcess(0x0410, False, pid)
-        if not h_proc:
-            return None
-        try:
-            pbi = _PBI()
-            status = ctypes.windll.ntdll.NtQueryInformationProcess(
-                h_proc, 0, ctypes.byref(pbi), ctypes.sizeof(pbi), None
-            )
-            if status != 0 or not pbi.PebBaseAddress:
-                return None
-            proc_params_ptr = ctypes.c_void_p()
-            bytes_read = ctypes.c_size_t()
-            # 64-bit PEB: ProcessParameters pointer at offset 0x20
-            if not ctypes.windll.kernel32.ReadProcessMemory(
-                h_proc,
-                ctypes.c_void_p(pbi.PebBaseAddress + 0x20),
-                ctypes.byref(proc_params_ptr),
-                ctypes.sizeof(proc_params_ptr),
-                ctypes.byref(bytes_read),
-            ):
-                return None
-            if not proc_params_ptr.value:
-                return None
-            # RTL_USER_PROCESS_PARAMETERS: CurrentDirectory.DosPath at offset 0x38
-            us = _UNICODE_STRING()
-            if not ctypes.windll.kernel32.ReadProcessMemory(
-                h_proc,
-                ctypes.c_void_p(proc_params_ptr.value + 0x38),
-                ctypes.byref(us),
-                ctypes.sizeof(us),
-                ctypes.byref(bytes_read),
-            ):
-                return None
-            if not us.Length or not us.Buffer:
-                return None
-            buf = ctypes.create_unicode_buffer(us.Length // 2)
-            if not ctypes.windll.kernel32.ReadProcessMemory(
-                h_proc, ctypes.c_void_p(us.Buffer), buf, us.Length, ctypes.byref(bytes_read)
-            ):
-                return None
-            value = buf.value.rstrip("\\/")
-            return value + "\\" if len(value) == 2 and value[1] == ":" else value
-        finally:
-            ctypes.windll.kernel32.CloseHandle(h_proc)
-    except Exception:
-        return None
+    return read_process_peb_cwd(pid)
 
 
 class PowerShellTerminalExtractor(ContextExtractor):

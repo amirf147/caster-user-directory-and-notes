@@ -1,5 +1,18 @@
-dragonfly2 == 0.35.0
-pywinauto
-# Custom local fork used for virtual desktops:
-pyvda
+# Core voice engine (production uses editable local dragonfly-bpc-oss fork; dragonfly2 for CI/fallback)
+dragonfly2>=0.35.0
+
+# Virtual desktop engine (installed editable from amirf147/winvda in local dev)
+winvda>=0.1.1
+
+# Windows UI / Win32 automation
 pywin32
+pywinauto
+
+# Live TOML resource registry, foreground capture, and PySide2 dialogs
+tomlkit>=0.13.0
+pyperclip
+PySide2
+
+# Development & validation
+pytest
+ruff

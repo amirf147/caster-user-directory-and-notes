@@ -10,7 +10,6 @@ SPDX-License-Identifier: Apache-2.0
 
 from dataclasses import dataclass
 from pathlib import Path
-import ctypes
 import shutil
 import subprocess
 import sys
@@ -19,8 +18,8 @@ from typing import List, Optional
 from castervoice.lib import printer
 
 from caster_user_content import environment_variables as ev
+from caster_user_content.util.win32_process import ASFW_ANY, allow_set_foreground_window
 
-ASFW_ANY = -1
 DEFAULT_EDITOR_CLI = "antigravity-ide"
 
 
@@ -78,12 +77,7 @@ class EditorLauncher:
 
     def _allow_foreground(self) -> None:
         """Permit the spawned editor window to take foreground focus on Windows."""
-        if sys.platform != "win32":
-            return
-        try:
-            ctypes.windll.user32.AllowSetForegroundWindow(ASFW_ANY)
-        except Exception:
-            pass
+        allow_set_foreground_window(ASFW_ANY)
 
     def open_file(
         self,

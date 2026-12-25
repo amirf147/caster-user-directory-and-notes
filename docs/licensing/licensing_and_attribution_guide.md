@@ -94,9 +94,10 @@ Below is the complete audit of all modules in `caster_user_content/` and `script
 | `util/display_scaling.py` | 218-line DPI & Multi-Monitor Geometry Scaling Engine | `Copyright (c) 2024-2026 Amir Farhadi` — **Apache-2.0** |
 | `util/variable_tracker.py` | AST/Regex Persistent Config Tracker | `Copyright (c) 2024-2026 Amir Farhadi` — **Apache-2.0** |
 | `rules/global/text_editing.py` | 469-line Custom Text Selection & Manipulation Engine | `Copyright (c) 2024-2026 Amir Farhadi` — **Apache-2.0** |
-| `rules/caster_toggle_mic_key.py` | XML-RPC Hotkey Daemon & Bridge | `Copyright (c) 2024-2026 Amir Farhadi` — **Apache-2.0** |
-| `rules/global/test_desktop_pilot_mcp_standalone.py` | MCP Desktop Pilot Client / Server Suite | `Copyright (c) 2024-2026 Amir Farhadi` — **Apache-2.0** |
-| `rules/global/test_mcp_rule.py` & `test_mcp_standalone.py` | MCP Protocol Harness & Stasis Testing Suite | `Copyright (c) 2024-2026 Amir Farhadi` — **Apache-2.0** |
+| `util/win32_process.py` | Typed 64-bit Win32 Process, Window, and PEB Helpers | `Copyright (c) 2024-2026 Amir Farhadi` — **Apache-2.0** |
+| `plugins/foot_pedal_ipc.py` | `PluginBase` XML-RPC Foot Pedal IPC Bridge | `Copyright (c) 2024-2026 Amir Farhadi` — **Apache-2.0** |
+| `attic/mcp_tests/test_desktop_pilot_mcp_standalone.py` | Archived MCP Desktop Pilot Client / Server Suite | `Copyright (c) 2024-2026 Amir Farhadi` — **Apache-2.0** |
+| `attic/mcp_tests/test_mcp_rule.py` & `test_mcp_standalone.py` | Archived MCP Protocol Harness & Stasis Testing Suite | `Copyright (c) 2024-2026 Amir Farhadi` — **Apache-2.0** |
 | `attic/adce_spikes/` (`context_poc.py`, etc.) | Historical ADCE Context Architecture & Daemon Engine | `Copyright (c) 2024-2026 Amir Farhadi` — **Apache-2.0** |
 | `scripts/check_absolute_paths.py` & `scripts/check_command_uniqueness.py` | Workspace QA & Linting Architecture | `Copyright (c) 2024-2026 Amir Farhadi` — **Apache-2.0** |
 | `docs/` (Architecture Blueprints & Research Tickets) | Complete Technical & Design Documentation Suite | `Copyright (c) 2024-2026 Amir Farhadi` — **CC BY 4.0 / Apache-2.0** |

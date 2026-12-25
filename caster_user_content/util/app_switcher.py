@@ -5,41 +5,59 @@ Copyright (c) 2024-2026 Amir Farhadi
 SPDX-License-Identifier: Apache-2.0
 """
 
+from __future__ import annotations
+
 import contextlib
-import ctypes
-from ctypes import wintypes
 import datetime
 import json
-import os
+from pathlib import Path
 import re
 import time
-from pathlib import Path
-from typing import Any, Dict, List, NamedTuple, Optional, Tuple
+from typing import Any, Dict, Iterable, List, NamedTuple, Optional, Tuple
 
 import win32api
 import win32con
 import win32gui
 import win32process
-from caster_user_content.resources import resource_registry
-from castervoice.lib import printer
-from castervoice.lib.actions import Key
 from pywinauto import Desktop
 from pywinauto.findwindows import ElementNotFoundError
+
+from caster_user_content.resources import resource_registry
+from caster_user_content.util.win32_process import (
+    KEYEVENTF_KEYUP,
+    allow_set_foreground_window,
+    get_window_exe_name as _typed_get_window_exe_name,
+    send_keybd_event,
+    switch_to_this_window,
+)
+
+try:
+    from castervoice.lib import printer
+    from castervoice.lib.actions import Key
+except Exception:  # pragma: no cover - standalone test fallback
+
+    class _FallbackPrinter:
+        @staticmethod
+        def out(msg: str) -> None:
+            print(msg)
+
+    printer = _FallbackPrinter()
+    Key = None
+
+try:
+    import winvda
+
+    WINVDA_AVAILABLE = True
+except ImportError:
+    winvda = None
+    WINVDA_AVAILABLE = False
+    print("WARNING: winvda not installed. Workspace awareness will be disabled.")
 
 
 def _log(level: str, msg: str):
     ts = datetime.datetime.now().strftime("%H:%M:%S.%f")[:-3]
     print(f"[{ts}] [AppSwitcher:{level}] {msg}", flush=True)
 
-
-# Try to import pyvda for Virtual Desktop tracking
-try:
-    from pyvda import AppView, VirtualDesktop
-
-    PYVDA_AVAILABLE = True
-except ImportError:
-    PYVDA_AVAILABLE = False
-    print("WARNING: pyvda not installed. Workspace awareness will be disabled. Run: pip install pyvda")
 
 # Fallback application groups used only when `data/resources.toml` has no entries yet.
 _DEFAULT_CTRL_TAB_APPS = ["Waterfox", "Firefox", "Windows Terminal"]
@@ -84,8 +102,8 @@ class TaskbarItem(NamedTuple):
     control: Any = None
 
 
-# Get path to store aliases
-CASTER_USER_DIR = Path(os.path.expanduser("~/AppData/Local/caster/caster_user_content/"))
+# Resolve `caster_user_content/` relative to this module rather than hardcoding a home path.
+CASTER_USER_DIR = Path(__file__).resolve().parents[1]
 ALIASES_FILE = CASTER_USER_DIR / "window_aliases.json"
 
 
@@ -156,30 +174,21 @@ alias_registry = AliasRegistry(ALIASES_FILE)
 aliases: Dict[str, WindowInfo] = alias_registry.aliases
 
 
-def load_aliases() -> None:
-    alias_registry.load()
-
-
-def save_aliases() -> None:
-    alias_registry.save()
-
-
 @contextlib.contextmanager
 def _alt_key_bypass():
     """
     Context manager that simulates an Alt key press to reset ForegroundLockTimeout.
     Guarantees that dummy cancel and Alt key-up events are ALWAYS sent, even on error.
     """
-    user32 = ctypes.windll.user32
-    user32.keybd_event(VK_MENU, 0, 0, 0)  # Alt down
+    send_keybd_event(VK_MENU, 0, 0, 0)  # Alt down
     try:
         yield
     finally:
         try:
-            user32.keybd_event(VK_NONE, 0, 0, 0)  # Dummy down (cancels menu bar focus)
-            user32.keybd_event(VK_NONE, 0, 2, 0)  # Dummy up
+            send_keybd_event(VK_NONE, 0, 0, 0)  # Dummy down (cancels menu bar focus)
+            send_keybd_event(VK_NONE, 0, KEYEVENTF_KEYUP, 0)  # Dummy up
         finally:
-            user32.keybd_event(VK_MENU, 0, 2, 0)  # Alt up
+            send_keybd_event(VK_MENU, 0, KEYEVENTF_KEYUP, 0)  # Alt up
 
 
 @contextlib.contextmanager
@@ -254,7 +263,7 @@ def verify_focus(target_hwnd: int, timeout: float = 0.5) -> bool:
     return False
 
 
-def extract_app_name(caption: str) -> str:
+def extract_app_name(caption: str, sorted_app_names: Optional[Iterable[str]] = None) -> str:
     if not caption:
         return "<blank>"
 
@@ -265,16 +274,20 @@ def extract_app_name(caption: str) -> str:
         cleaned = cleaned[: suffix_match.start()].strip()
 
     cleaned = re.sub(r"^administrator:\s*", "", cleaned, flags=re.IGNORECASE).strip()
+    cleaned_lower = cleaned.lower()
 
-    for name in sorted(_get_windows_app_names(), key=len, reverse=True):
-        if name.lower() in cleaned.lower():
+    candidate_names = (
+        sorted_app_names if sorted_app_names is not None else sorted(_get_windows_app_names(), key=len, reverse=True)
+    )
+    for name in candidate_names:
+        if name.lower() in cleaned_lower:
             return name
 
-    if cleaned.lower().startswith(("windows powershell", "powershell", "pwsh", "caster: status window")):
+    if cleaned_lower.startswith(("windows powershell", "powershell", "pwsh", "caster: status window")):
         return "Windows PowerShell"
-    if cleaned.lower().startswith("copilot"):
+    if cleaned_lower.startswith("copilot"):
         return "Copilot"
-    if cleaned.lower().startswith(("windows terminal", "terminal")):
+    if cleaned_lower.startswith(("windows terminal", "terminal")):
         return "Windows Terminal"
 
     for sep in _SEPARATORS:
@@ -295,11 +308,15 @@ def extract_total_instances(caption: str) -> int:
 
 
 class WindowsOSAdapter:
-    """Deep interface adapter encapsulating raw OS calls to win32gui, pywinauto, and pyvda."""
+    """Interface adapter encapsulating Win32, lazy UIA Tier 4 discovery, and WinVDA calls."""
 
     def __init__(self):
-        self._desktop_uia = Desktop(backend="uia")
-        self._desktop_win32 = Desktop(backend="win32")
+        self._desktop_uia: Optional[Desktop] = None
+
+    def _get_desktop_uia(self) -> Desktop:
+        if self._desktop_uia is None:
+            self._desktop_uia = Desktop(backend="uia")
+        return self._desktop_uia
 
     def get_open_windows(self) -> List[Tuple[int, str]]:
         windows = []
@@ -313,17 +330,13 @@ class WindowsOSAdapter:
         win32gui.EnumWindows(enum_cb, None)
         return windows
 
-    def get_active_window(self) -> Tuple[Any, int, str]:
-        """Fast retrieval of the active foreground window handle and title."""
+    def get_active_window(self) -> Tuple[Any, Optional[int], str]:
+        """Fast retrieval of the active foreground window handle and title without touching UIA."""
         try:
             h = win32gui.GetForegroundWindow()
             if h and win32gui.IsWindow(h):
                 title_text = win32gui.GetWindowText(h)
-                try:
-                    w_uia = self._desktop_uia.window(handle=h)
-                    return w_uia, int(h), title_text or ""
-                except Exception:
-                    return None, int(h), title_text or ""
+                return None, int(h), title_text or ""
         except Exception as e:
             _log("DEBUG", f"get_active_window fallback exception: {e}")
         return None, None, ""
@@ -339,7 +352,7 @@ class WindowsOSAdapter:
             hwnd_tb = win32gui.FindWindow("Shell_TrayWnd", None)
             if not hwnd_tb:
                 return []
-            taskbar = self._desktop_uia.window(handle=hwnd_tb)
+            taskbar = self._get_desktop_uia().window(handle=hwnd_tb)
             if not taskbar.exists():
                 return []
 
@@ -371,10 +384,11 @@ class WindowsOSAdapter:
         """
         items: List[TaskbarItem] = []
         captions = self.get_taskbar_order()
+        sorted_app_names = sorted(_get_windows_app_names(), key=len, reverse=True)
         instance_tracker: Dict[str, int] = {}
 
         for slot_idx, caption in enumerate(captions, start=1):
-            app = extract_app_name(caption)
+            app = extract_app_name(caption, sorted_app_names=sorted_app_names)
             total = extract_total_instances(caption)
             count = instance_tracker.get(app, 0) + 1
             instance_tracker[app] = count
@@ -395,6 +409,9 @@ class WindowsOSAdapter:
         Tier 4 Fail-Safe: Activates target window via shell hotkeys (Win+T traversal / Win+<N>).
         Delegates foreground activation to explorer.exe, bypassing Windows UIPI restrictions.
         """
+        if Key is None:
+            return False
+
         items = self.get_taskbar_items()
         if not items:
             _log("DEBUG", "Tier 4: No taskbar items discovered.")
@@ -444,72 +461,38 @@ class WindowsOSAdapter:
         return verify_focus(target_hwnd, timeout=0.5)
 
     def get_current_desktop_id(self):
-        if PYVDA_AVAILABLE:
+        if WINVDA_AVAILABLE and winvda is not None:
             try:
-                return VirtualDesktop.current().id
-            except Exception:
-                pass
+                return winvda.get_current_desktop().id
+            except Exception as e:
+                _log("DEBUG", f"winvda.get_current_desktop failed: {e}")
         return None
 
     def is_window_on_current_desktop(self, handle: int, current_desktop_id: Any) -> bool:
         """
-        Determines if a window handle is present on the current virtual desktop.
-        Accounts for pinned windows/apps, matching desktop IDs, and fallback when virtual desktop APIs are unavailable.
+        Determine whether `handle` belongs to `current_desktop_id` or is pinned across all desktops.
+
+        Uses WinVDA's single-session `get_window_view()` snapshot so Explorer restarts,
+        STA/MTA threading, and XAML Island `~Wh~` sub-AUMID pinned apps are handled cleanly.
         """
-        if not PYVDA_AVAILABLE or not current_desktop_id:
+        if not WINVDA_AVAILABLE or winvda is None or not current_desktop_id:
             return True
         try:
             start_t = time.perf_counter()
-            view = AppView(hwnd=handle)
-            # Pinned windows and pinned applications exist across all virtual desktops
-            if view.is_pinned() or view.is_app_pinned():
-                _log(
-                    "DEBUG",
-                    f"AppView for HWND {handle} is pinned to all desktops ({((time.perf_counter() - start_t) * 1000):.2f}ms)",
-                )
-                return True
-            d_id = view.desktop_id
+            view = winvda.get_window_view(handle)
             elapsed = (time.perf_counter() - start_t) * 1000
-            _log("DEBUG", f"AppView for HWND {handle} returned {d_id} in {elapsed:.2f}ms")
-            return d_id == current_desktop_id or d_id is None
+            if view.is_pinned or view.is_app_pinned:
+                _log("DEBUG", f"WinVDA view for HWND {handle} is pinned to all desktops ({elapsed:.2f}ms)")
+                return True
+            _log("DEBUG", f"WinVDA view for HWND {handle} returned {view.desktop_id} in {elapsed:.2f}ms")
+            return view.desktop_id == current_desktop_id or view.desktop_id is None
         except Exception as e:
-            _log("DEBUG", f"AppView Exception for HWND {handle}: {e}")
+            _log("DEBUG", f"WinVDA get_window_view exception for HWND {handle}: {e}")
             return True
 
     def get_window_exe_name(self, handle: int) -> str:
         """Retrieves lowercase executable base name for a window handle."""
-        if not handle:
-            return ""
-        try:
-            pid = wintypes.DWORD()
-            res = ctypes.windll.user32.GetWindowThreadProcessId(handle, ctypes.byref(pid))
-            if not res or not pid.value:
-                return ""
-            h_proc = ctypes.windll.kernel32.OpenProcess(0x1000, False, pid.value)
-            if not h_proc:
-                return ""
-            try:
-                buf = ctypes.create_unicode_buffer(1024)
-                size = wintypes.DWORD(1024)
-                if ctypes.windll.kernel32.QueryFullProcessImageNameW(h_proc, 0, buf, ctypes.byref(size)):
-                    return os.path.basename(buf.value).lower()
-            finally:
-                ctypes.windll.kernel32.CloseHandle(h_proc)
-        except Exception as e:
-            _log("DEBUG", f"get_window_exe_name exception for HWND {handle}: {e}")
-        return ""
-
-    def get_window_desktop_id(self, handle: int):
-        if PYVDA_AVAILABLE:
-            try:
-                start_t = time.time()
-                d_id = AppView(hwnd=handle).desktop_id
-                elapsed = (time.time() - start_t) * 1000
-                _log("DEBUG", f"AppView for HWND {handle} returned {d_id} in {elapsed:.2f}ms")
-                return d_id
-            except Exception as e:
-                _log("DEBUG", f"AppView Exception for HWND {handle}: {e}")
-        return None
+        return _typed_get_window_exe_name(handle)
 
     def restore_and_focus(self, handle: int, app_name: Optional[Any] = None, instance: int = 1) -> bool:
         """
@@ -525,10 +508,7 @@ class WindowsOSAdapter:
             return True
 
         # 0. Allow SetForegroundWindow (best-effort)
-        try:
-            ctypes.windll.user32.AllowSetForegroundWindow(-1)
-        except Exception:
-            pass
+        allow_set_foreground_window()
 
         # Restore window if minimized
         _ensure_window_shown(handle)
@@ -568,11 +548,7 @@ class WindowsOSAdapter:
                 with _alt_key_bypass():
                     win32gui.BringWindowToTop(handle)
                     win32gui.SetForegroundWindow(handle)
-                try:
-                    # SwitchToThisWindow is a legacy shell API that activates the window
-                    ctypes.windll.user32.SwitchToThisWindow(handle, True)
-                except Exception:
-                    pass
+                switch_to_this_window(handle, True)
         except Exception as e:
             _log("ERROR", f"Tier 3 Thread Attachment failed for HWND {handle}: {e}")
 
@@ -591,21 +567,6 @@ class WindowsOSAdapter:
             _log("ERROR", f"Tier 4 Taskbar Keystroke Navigation failed for HWND {handle}: {e}")
 
         return False
-
-    def iter_windows(self):
-        """Yields windows from both UIA and Win32 backends."""
-        for backend in ("uia", "win32"):
-            try:
-                for w in (self._desktop_uia if backend == "uia" else self._desktop_win32).windows():
-                    yield w
-            except Exception:
-                continue
-
-    def get_window_by_handle(self, handle: int):
-        try:
-            return self._desktop_uia.window(handle=handle)
-        except Exception:
-            return self._desktop_win32.window(handle=handle)
 
 
 os_env = WindowsOSAdapter()
@@ -658,6 +619,8 @@ def clear_all_aliases() -> None:
 
 
 def find_tab(target_title: str, window_type: str) -> bool:
+    if Key is None:
+        return False
     _, __, initial_title = os_env.get_active_window()
     tries = 0
     while tries < 50:
@@ -678,12 +641,15 @@ def find_tab(target_title: str, window_type: str) -> bool:
 def show_window_info():
     print("\n--- Open Windows Info ---")
     windows = os_env.get_open_windows()
+    sorted_app_names = sorted(_get_windows_app_names(), key=len, reverse=True)
     for hwnd, title_text in windows:
-        print(f"HWND: {hwnd:<8} | App: {extract_app_name(title_text):<20} | Title: {title_text}")
+        print(
+            f"HWND: {hwnd:<8} | App: {extract_app_name(title_text, sorted_app_names=sorted_app_names):<20} | Title: {title_text}"
+        )
 
 
 def switch_to_app(app_name, instance: int = 1) -> bool:
-    """Switches to app using a verified robust Win32 approach with fallback."""
+    """Switches to app using a verified Win32 focus pipeline with WinVDA workspace filtering."""
     if isinstance(app_name, (list, tuple)):
         app_names_lc = [a.lower() for a in app_name]
         app_name_display = "/".join(app_name)
@@ -691,16 +657,17 @@ def switch_to_app(app_name, instance: int = 1) -> bool:
         app_names_lc = [app_name.lower()]
         app_name_display = app_name
 
-    # Find matching window in workspace
+    # Hoist registry snapshots out of the per-window loop to avoid repeated lock/sort overhead.
     current_desktop_id = os_env.get_current_desktop_id()
+    sorted_app_names = sorted(_get_windows_app_names(), key=len, reverse=True)
+    exe_map = resource_registry.get_exe_match_map()
     windows = os_env.get_open_windows()
     matching_windows = []
 
     for hwnd, title_text in windows:
-        app_matched = extract_app_name(title_text).lower() in app_names_lc
+        app_matched = extract_app_name(title_text, sorted_app_names=sorted_app_names).lower() in app_names_lc
         if not app_matched:
             exe_name = os_env.get_window_exe_name(hwnd)
-            exe_map = resource_registry.get_exe_match_map()
             candidates = exe_map.get(exe_name, [])
             if candidates and any(a in candidates for a in app_names_lc):
                 app_matched = True

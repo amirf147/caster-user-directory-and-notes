@@ -9,8 +9,6 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 import contextlib
-import ctypes
-from ctypes import wintypes
 from dataclasses import dataclass
 import os
 import re
@@ -20,6 +18,12 @@ from typing import Iterator, Optional
 import pyperclip
 
 from caster_user_content.resources.models import CapturedResource
+from caster_user_content.util.win32_process import (
+    get_foreground_hwnd,
+    get_process_exe_path,
+    get_window_pid,
+    get_window_title,
+)
 
 
 @dataclass(frozen=True)
@@ -46,46 +50,22 @@ class ContextExtractor(ABC):
 
 
 def _query_process_exe_path(pid: int) -> str:
-    """Return full executable path for a PID using Win32 QueryFullProcessImageNameW."""
-    if not pid:
-        return ""
-    try:
-        # PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
-        h_proc = ctypes.windll.kernel32.OpenProcess(0x1000, False, pid)
-        if not h_proc:
-            return ""
-        try:
-            buf = ctypes.create_unicode_buffer(1024)
-            size = wintypes.DWORD(1024)
-            if ctypes.windll.kernel32.QueryFullProcessImageNameW(h_proc, 0, buf, ctypes.byref(size)):
-                return buf.value
-        finally:
-            ctypes.windll.kernel32.CloseHandle(h_proc)
-    except Exception:
-        pass
-    return ""
+    """Return full executable path for a PID using typed Win32 QueryFullProcessImageNameW."""
+    return get_process_exe_path(pid)
 
 
 def get_foreground_window() -> ForegroundWindow:
     """Query the active foreground window handle, PID, executable, and title."""
     try:
-        hwnd = int(ctypes.windll.user32.GetForegroundWindow() or 0)
+        hwnd = get_foreground_hwnd()
         if not hwnd:
             return ForegroundWindow(hwnd=0, pid=0, exe_path="", exe_name="", title="")
 
-        pid = wintypes.DWORD(0)
-        ctypes.windll.user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
-
-        length = ctypes.windll.user32.GetWindowTextLengthW(hwnd)
-        title = ""
-        if length > 0:
-            buf = ctypes.create_unicode_buffer(length + 1)
-            ctypes.windll.user32.GetWindowTextW(hwnd, buf, length + 1)
-            title = buf.value
-
-        exe_path = _query_process_exe_path(pid.value)
+        pid = get_window_pid(hwnd) or 0
+        title = get_window_title(hwnd)
+        exe_path = _query_process_exe_path(pid)
         exe_name = os.path.basename(exe_path).lower() if exe_path else ""
-        return ForegroundWindow(hwnd=hwnd, pid=pid.value, exe_path=exe_path, exe_name=exe_name, title=title)
+        return ForegroundWindow(hwnd=hwnd, pid=pid, exe_path=exe_path, exe_name=exe_name, title=title)
     except Exception:
         return ForegroundWindow(hwnd=0, pid=0, exe_path="", exe_name="", title="")
 

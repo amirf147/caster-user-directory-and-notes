@@ -3,7 +3,8 @@ data/
 sikuli/
 .vscode/
 settings/
-plugins/
+caster_user_content/plugins/*
+!caster_user_content/plugins/foot_pedal_ipc.py
 
 # Ignore log files
 *.log

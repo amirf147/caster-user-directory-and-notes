@@ -11,7 +11,6 @@ code 0 so newly added entries are speakable right away.
 
 from __future__ import annotations
 
-import ctypes
 import json
 import os
 from pathlib import Path
@@ -34,17 +33,20 @@ except Exception:  # pragma: no cover
 
 from caster_user_content.resources.models import CapturedResource
 from caster_user_content.resources.registry import resource_registry
+from caster_user_content.util.win32_process import (
+    ASFW_ANY,
+    SW_RESTORE,
+    allow_set_foreground_window,
+    find_window,
+    set_foreground_window,
+    show_window,
+)
 
-ASFW_ANY = -1
 _active_manager_proc: Optional[subprocess.Popen] = None
 
 
 def _allow_foreground() -> None:
-    if sys.platform == "win32":
-        try:
-            ctypes.windll.user32.AllowSetForegroundWindow(ASFW_ANY)
-        except Exception:
-            pass
+    allow_set_foreground_window(ASFW_ANY)
 
 
 def _package_parent_dir() -> str:
@@ -107,15 +109,11 @@ def launch_manager() -> subprocess.Popen:
     global _active_manager_proc
     if _active_manager_proc is not None and _active_manager_proc.poll() is None:
         if sys.platform == "win32":
-            try:
-                user32 = ctypes.windll.user32
-                hwnd = user32.FindWindowW(None, "Caster Resource Manager")
-                if hwnd:
-                    user32.ShowWindow(hwnd, 9)  # SW_RESTORE
-                    user32.SetForegroundWindow(hwnd)
-                    return _active_manager_proc
-            except Exception:
-                pass
+            hwnd = find_window(None, "Caster Resource Manager")
+            if hwnd:
+                show_window(hwnd, SW_RESTORE)
+                set_foreground_window(hwnd)
+                return _active_manager_proc
 
     cmd = [sys.executable, "-m", "caster_user_content.resources.gui.runner", "--mode", "manager"]
     _active_manager_proc = _spawn_and_watch(cmd)
