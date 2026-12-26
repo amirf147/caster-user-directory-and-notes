@@ -2,7 +2,8 @@
 # Copyright (c) 2024-2026 Amir Farhadi
 
 """
-Unit Tests for App Switcher WinVDA Integration & Hot-Path Hardening
+Unit & Integration Tests for the App Switcher Adapter, ResourceRegistry Catalog,
+Modular Rule Modes, and Guarded Caller Rules.
 """
 
 from dataclasses import dataclass
@@ -32,104 +33,139 @@ class _FakeDesktop:
     name: str
 
 
-class TestAppSwitcherWinVda(unittest.TestCase):
+class TestAppSwitcherAdapter(unittest.TestCase):
     def test_caster_user_dir_resolves_relative_to_module(self):
         expected = Path(app_switcher.__file__).resolve().parents[1]
         self.assertEqual(app_switcher.CASTER_USER_DIR, expected)
+        self.assertEqual(app_switcher.ALIASES_FILE, expected / "window_aliases.json")
 
-    def test_windows_os_adapter_does_not_eagerly_init_uia(self):
-        with patch.object(app_switcher, "Desktop") as mock_desktop:
-            adapter = app_switcher.WindowsOSAdapter()
-            self.assertIsNone(adapter._desktop_uia)
-            mock_desktop.assert_not_called()
+    def test_resource_registry_catalog_bridges_and_falls_back(self):
+        fake_reg = MagicMock()
+        fake_reg.get_windows_app_names.return_value = {"CustomIDE"}
+        fake_reg.get_tab_switch_apps.side_effect = lambda mode: ["CustomIDE"] if mode == "ctrl_pgdn" else []
+        fake_reg.get_exe_match_map.return_value = {"custom.exe": ["customide"]}
+        fake_reg.get_projection.return_value = {"ide": "CustomIDE"}
 
-    def test_is_window_on_current_desktop_uses_winvda_snapshot(self):
-        adapter = app_switcher.WindowsOSAdapter()
-        d1 = uuid.uuid4()
-        d2 = uuid.uuid4()
+        catalog = app_switcher.ResourceRegistryAppCatalog(registry=fake_reg)
+        self.assertEqual(catalog.get_windows_app_names(), {"CustomIDE"})
+        self.assertEqual(catalog.get_tab_switch_apps("ctrl_pgdn"), ["CustomIDE"])
+        # Empty registry ctrl_tab falls back to built-in defaults
+        self.assertIn("Waterfox", catalog.get_tab_switch_apps("ctrl_tab"))
+        self.assertEqual(catalog.get_exe_match_map(), {"custom.exe": ["customide"]})
+        self.assertEqual(catalog.get_spoken_app_aliases(), {"ide": "CustomIDE"})
 
-        fake_winvda = MagicMock()
-        fake_winvda.get_current_desktop.return_value = _FakeDesktop(id=d1, number=1, name="Work")
-
-        with patch.object(app_switcher, "winvda", fake_winvda), patch.object(app_switcher, "WINVDA_AVAILABLE", True):
-            self.assertEqual(adapter.get_current_desktop_id(), d1)
-
-            # Same desktop
-            fake_winvda.get_window_view.return_value = _FakeWindowView(hwnd=101, title="Editor", desktop_id=d1)
-            self.assertTrue(adapter.is_window_on_current_desktop(101, d1))
-
-            # Different desktop and unpinned
-            fake_winvda.get_window_view.return_value = _FakeWindowView(hwnd=102, title="Browser", desktop_id=d2)
-            self.assertFalse(adapter.is_window_on_current_desktop(102, d1))
-
-            # Pinned single window on another desktop
-            fake_winvda.get_window_view.return_value = _FakeWindowView(
-                hwnd=103, title="Notes", desktop_id=d2, is_pinned=True
-            )
-            self.assertTrue(adapter.is_window_on_current_desktop(103, d1))
-
-            # Pinned XAML Island sub-AUMID app on another desktop
-            fake_winvda.get_window_view.return_value = _FakeWindowView(
-                hwnd=104,
-                title="Windows Terminal",
-                app_id="Microsoft.WindowsTerminal_8wekyb3d8bbwe!App~Wh~w00123456",
-                desktop_id=d2,
-                is_app_pinned=True,
-            )
-            self.assertTrue(adapter.is_window_on_current_desktop(104, d1))
-
-            # Exception fails open without crashing window switching
-            fake_winvda.get_window_view.side_effect = RuntimeError("shell busy")
-            self.assertTrue(adapter.is_window_on_current_desktop(105, d1))
-
-    def test_switch_to_app_hoists_registry_lookups_out_of_window_loop(self):
-        d1 = uuid.uuid4()
-        open_windows = [
-            (10, "Document 1 - Notepad"),
-            (20, "README.md - Visual Studio Code"),
-            (30, "PowerShell - Windows Terminal"),
-        ]
-
-        with (
-            patch.object(app_switcher.os_env, "get_current_desktop_id", return_value=d1),
-            patch.object(app_switcher.os_env, "get_open_windows", return_value=open_windows),
-            patch.object(app_switcher.os_env, "get_window_exe_name", return_value="notepad.exe"),
-            patch.object(app_switcher.os_env, "is_window_on_current_desktop", return_value=True),
-            patch.object(app_switcher.os_env, "restore_and_focus", return_value=True) as mock_focus,
-            patch.object(
-                app_switcher.resource_registry,
-                "get_exe_match_map",
-                return_value={"notepad.exe": ["notepad"]},
-            ) as mock_exe_map,
-            patch.object(
-                app_switcher,
-                "_get_windows_app_names",
-                return_value={"Visual Studio Code", "Windows Terminal"},
-            ) as mock_app_names,
-        ):
-            ok = app_switcher.switch_to_app("Windows Terminal")
-            self.assertTrue(ok)
-            mock_focus.assert_called_once_with(30, app_name="Windows Terminal", instance=1)
-            self.assertEqual(mock_exe_map.call_count, 1)
-            self.assertEqual(mock_app_names.call_count, 1)
-
-    def test_extract_app_name_and_alias_registry_round_trip(self):
+    def test_extract_app_name_both_plugin_and_fallback_paths(self):
         self.assertEqual(
             app_switcher.extract_app_name("Administrator: Windows PowerShell - 2 running windows"),
             "Windows PowerShell",
         )
         self.assertEqual(app_switcher.extract_app_name(""), "<blank>")
 
-        with tempfile.TemporaryDirectory() as tmp:
-            alias_path = Path(tmp) / "aliases.json"
-            reg = app_switcher.AliasRegistry(alias_path)
-            info = app_switcher.WindowInfo(handle=42, title="Docs - Waterfox", is_tab=True, window_type="ctrl_tab")
-            reg.set("docs", info)
+        # Verify pure-Python CI fallback works identically when plugin is absent
+        with patch.object(app_switcher, "_plugin", None):
+            self.assertEqual(
+                app_switcher.extract_app_name("Administrator: Windows PowerShell - 2 running windows"),
+                "Windows PowerShell",
+            )
+            self.assertEqual(app_switcher.extract_app_name(""), "<blank>")
 
-            reloaded = app_switcher.AliasRegistry(alias_path)
-            self.assertEqual(reloaded.get("docs"), info)
-            self.assertEqual(reloaded.remove_by_handle(42), ["docs"])
-            self.assertIsNone(reloaded.get("docs"))
+    def test_copilot_close_guard_does_not_send_alt_f4_when_switch_fails(self):
+        import dragonfly.engines as de
+
+        prev_engine = de._default_engine
+        try:
+            from caster_user_content.rules.apps.chat.copilot import global_copilot_desktop
+
+            with (
+                patch.object(global_copilot_desktop.app_switcher, "switch_to_title", return_value=False) as mock_sw,
+                patch.object(global_copilot_desktop, "Key") as mock_key,
+                patch.object(global_copilot_desktop, "Pause") as mock_pause,
+            ):
+                global_copilot_desktop._close_copilot()
+                mock_sw.assert_called_once_with("Copilot")
+                mock_pause.assert_not_called()
+                mock_key.assert_not_called()
+        finally:
+            de._default_engine = prev_engine
+
+
+@unittest.skipUnless(app_switcher.PLUGIN_AVAILABLE, "app_switcher plugin not synced in this environment")
+class TestAppSwitcherPluginIntegration(unittest.TestCase):
+    def test_canonical_service_binds_resource_registry_catalog(self):
+        service = app_switcher.get_service()
+        self.assertIsInstance(service.catalog, app_switcher.ResourceRegistryAppCatalog)
+        self.assertEqual(service.alias_store.filepath, app_switcher.ALIASES_FILE.resolve())
+
+    def test_cross_desktop_alias_switch_and_non_destructive_uipi_handling(self):
+        plugin = app_switcher._plugin
+        d1 = uuid.uuid4()
+        d2 = uuid.uuid4()
+
+        fake_vda = MagicMock()
+        fake_vda.get_current_desktop.return_value = _FakeDesktop(id=d1, number=1, name="Caster")
+        fake_vda.get_window_view.return_value = _FakeWindowView(hwnd=505, title="Remote IDE", desktop_id=d2)
+
+        fake_focus_backend = MagicMock()
+        fake_focus_backend.is_window.return_value = True
+        fake_focus_backend.get_foreground_window.side_effect = [100, 505]
+        fake_focus_backend.is_iconic.return_value = False
+        fake_focus_backend.is_cloaked.return_value = False
+        fake_focus_backend.set_foreground_window.return_value = (True, 0)
+
+        fake_win_backend = MagicMock()
+        fake_win_backend.get_active_window.return_value = (505, "Remote IDE", "code.exe")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = plugin.AliasStore(Path(tmp) / "aliases.json")
+            store.set(
+                "remote",
+                plugin.WindowAlias(handle=505, title="Remote IDE", desktop_id=str(d2)),
+            )
+            svc = plugin.AppSwitcherService(
+                focus_engine=plugin.FocusEngine(backend=fake_focus_backend, sleep_fn=lambda _: None),
+                resolver=plugin.WindowResolver(
+                    window_backend=fake_win_backend,
+                    desktop_adapter=plugin.VirtualDesktopAdapter(vda_module=fake_vda),
+                    catalog=app_switcher.ResourceRegistryAppCatalog(),
+                ),
+                alias_store=store,
+                notifier=lambda _: None,
+                cross_desktop_aliases=True,
+                sleep_fn=lambda _: None,
+            )
+
+            with patch.object(app_switcher, "get_service", return_value=svc):
+                self.assertTrue(app_switcher.switch_to_alias("remote"))
+                fake_vda.switch_desktop.assert_called_once_with(d2)
+
+    def test_modular_rules_satisfy_caster_rule_details_contracts(self):
+        import importlib
+        import dragonfly.engines as de
+
+        prev_engine = de._default_engine
+        try:
+            window_switching = importlib.import_module("caster_user_content.rules.global.window_switching")
+            window_switching_ccr = importlib.import_module("caster_user_content.rules.global.window_switching_ccr")
+
+            map_cls, map_details = window_switching.get_rule()
+            self.assertEqual(map_details.name, "Window Switching")
+            self.assertIsNone(map_details.declared_ccrtype)
+            self.assertIn("go app <app_name> [<instance>]", map_cls.mapping)
+
+            ccr_cls, ccr_details = window_switching_ccr.get_rule()
+            self.assertIsNotNone(ccr_details.declared_ccrtype)
+            self.assertIsNone(ccr_details.name)
+            self.assertIsNone(getattr(ccr_details, "grammar_name", None))
+            self.assertIn("<app_name> [<instance>]", ccr_cls.mapping)
+
+            # Verify toggling INCLUDE_SWITCHING_COMMANDS produces a combined MappingRule cleanly
+            with patch.object(window_switching, "INCLUDE_SWITCHING_COMMANDS", True):
+                combined_cls = window_switching._build_rule_class()
+                self.assertIn("<app_name> [<instance>]", combined_cls.mapping)
+                self.assertIn("set window <dictated_alias>", combined_cls.mapping)
+                self.assertIn("go app <app_name> [<instance>]", combined_cls.mapping)
+        finally:
+            de._default_engine = prev_engine
 
 
 if __name__ == "__main__":
