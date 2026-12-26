@@ -20,6 +20,8 @@ import urllib.parse
 SCAN_DIRS = [
     ("caster_user_content", [".py"]),
     ("scripts", [".py"]),
+    ("tests", [".py"]),
+    ("config/examples", [".py"]),
     ("docs", [".md"]),
 ]
 
@@ -92,6 +94,8 @@ def check_python_file(file_path):
                 val = node.s
 
             if val:
+                if any(allowed in val for allowed in MD_PATH_WHITELIST):
+                    continue
                 if WINDOWS_ABS_PATH_RE.search(val) or UNIX_ABS_PATH_RE.search(val):
                     violations.append((node.lineno, f"Hardcoded absolute path: '{val}'"))
 

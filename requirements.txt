@@ -6,7 +6,6 @@ winvda>=0.1.1
 
 # Windows UI / Win32 automation
 pywin32
-pywinauto
 
 # Live TOML resource registry, foreground capture, and PySide2 dialogs
 tomlkit>=0.13.0

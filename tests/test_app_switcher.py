@@ -70,22 +70,64 @@ class TestAppSwitcherAdapter(unittest.TestCase):
             self.assertEqual(app_switcher.extract_app_name(""), "<blank>")
 
     def test_copilot_close_guard_does_not_send_alt_f4_when_switch_fails(self):
+        import importlib
+        import sys
+        import types
+
+        from dragonfly import Key as DfKey, Text as DfText
         import dragonfly.engines as de
 
         prev_engine = de._default_engine
+        stub_modules = {}
         try:
-            from caster_user_content.rules.apps.chat.copilot import global_copilot_desktop
+            import castervoice  # noqa: F401
+        except ImportError:
+            cv = types.ModuleType("castervoice")
+            cv_lib = types.ModuleType("castervoice.lib")
+            cv_utils = types.ModuleType("castervoice.lib.utilities")
+            cv_utils.minimize_window = MagicMock()
+            cv_actions = types.ModuleType("castervoice.lib.actions")
+            cv_actions.Key = DfKey
+            cv_actions.Text = DfText
+            cv_ctrl = types.ModuleType("castervoice.lib.ctrl")
+            cv_mgr = types.ModuleType("castervoice.lib.ctrl.mgr")
+            cv_rd = types.ModuleType("castervoice.lib.ctrl.mgr.rule_details")
+            cv_rd.RuleDetails = MagicMock
+            cv_merge = types.ModuleType("castervoice.lib.merge")
+            cv_state = types.ModuleType("castervoice.lib.merge.state")
+            cv_short = types.ModuleType("castervoice.lib.merge.state.short")
+            cv_short.R = lambda action, **_kw: action
+            cv_lib.utilities = cv_utils
+            stub_modules = {
+                "castervoice": cv,
+                "castervoice.lib": cv_lib,
+                "castervoice.lib.utilities": cv_utils,
+                "castervoice.lib.actions": cv_actions,
+                "castervoice.lib.ctrl": cv_ctrl,
+                "castervoice.lib.ctrl.mgr": cv_mgr,
+                "castervoice.lib.ctrl.mgr.rule_details": cv_rd,
+                "castervoice.lib.merge": cv_merge,
+                "castervoice.lib.merge.state": cv_state,
+                "castervoice.lib.merge.state.short": cv_short,
+            }
 
-            with (
-                patch.object(global_copilot_desktop.app_switcher, "switch_to_title", return_value=False) as mock_sw,
-                patch.object(global_copilot_desktop, "Key") as mock_key,
-                patch.object(global_copilot_desktop, "Pause") as mock_pause,
-            ):
-                global_copilot_desktop._close_copilot()
-                mock_sw.assert_called_once_with("Copilot")
-                mock_pause.assert_not_called()
-                mock_key.assert_not_called()
+        try:
+            with patch.dict(sys.modules, stub_modules):
+                global_copilot_desktop = importlib.import_module(
+                    "caster_user_content.rules.apps.chat.copilot.global_copilot_desktop"
+                )
+                with (
+                    patch.object(global_copilot_desktop.app_switcher, "switch_to_title", return_value=False) as mock_sw,
+                    patch.object(global_copilot_desktop, "Key") as mock_key,
+                    patch.object(global_copilot_desktop, "Pause") as mock_pause,
+                ):
+                    global_copilot_desktop._close_copilot()
+                    mock_sw.assert_called_once_with("Copilot")
+                    mock_pause.assert_not_called()
+                    mock_key.assert_not_called()
         finally:
+            if stub_modules:
+                sys.modules.pop("caster_user_content.rules.apps.chat.copilot.global_copilot_desktop", None)
             de._default_engine = prev_engine
 
 

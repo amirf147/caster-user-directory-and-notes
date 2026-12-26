@@ -178,7 +178,25 @@ class TestStoreAndRegistry(unittest.TestCase):
             grammar.unload()
 
     def test_kaldi_update_list_uses_parent_grammar(self):
-        from dragonfly.engines.backend_kaldi.compiler import KaldiCompiler
+        from caster_user_content.resources.registry import _install_kaldi_update_list_compat
+
+        try:
+            from dragonfly.engines.backend_kaldi.compiler import KaldiCompiler
+        except ImportError:
+            import sys
+            import types
+
+            class _FakeKaldiCompiler:
+                def update_list(self, lst, grammar):
+                    raise AssertionError("unpatched update_list should not run")
+
+            fake_mod = types.ModuleType("dragonfly.engines.backend_kaldi.compiler")
+            fake_mod.KaldiCompiler = _FakeKaldiCompiler
+            with patch.dict(sys.modules, {"dragonfly.engines.backend_kaldi.compiler": fake_mod}):
+                _install_kaldi_update_list_compat()
+                KaldiCompiler = _FakeKaldiCompiler
+        else:
+            _install_kaldi_update_list_compat()
 
         self.assertTrue(getattr(KaldiCompiler.update_list, "_caster_parent_grammar_fix", False))
         fake_compiler = MagicMock()

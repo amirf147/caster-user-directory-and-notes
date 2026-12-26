@@ -2,10 +2,17 @@
 # Install pre-commit locally with: pip install pre-commit && pre-commit install
 
 repos:
-  - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.9.1
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
     hooks:
-      # Run the Ruff linter
+      - id: check-yaml
+      - id: check-toml
+      - id: check-merge-conflict
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.15.22
+    hooks:
+      # Run the Ruff linter (version pinned to match CI)
       - id: ruff
         args: [--fix]
       # Run the Ruff formatter (automatically fixes formatting before commit)
@@ -14,15 +21,15 @@ repos:
   - repo: local
     hooks:
       - id: check-absolute-paths
-        name: Check Hardcoded Absolute Paths
+        name: Check Hardcoded Absolute Paths & Local Links
         entry: py -3.10 scripts/check_absolute_paths.py
         language: system
-        types: [python]
+        types_or: [python, markdown]
         pass_filenames: false
 
-      - id: check-command-uniqueness
-        name: Check Voice Command Uniqueness
+      - id: check-rule-contracts
+        name: Check Rule Syntax, CCR Contracts & Global Collisions
         entry: py -3.10 scripts/check_command_uniqueness.py
         language: system
-        types: [python]
+        files: ^caster_user_content/rules/.*\.py$
         pass_filenames: false

@@ -1,0 +1,6 @@
+# Minimal Windows CI test dependencies (excludes local GUI/runtime packages like PySide2 and winvda)
+pytest
+tomlkit>=0.13.0
+pyperclip
+dragonfly2>=0.35.0
+pywin32
