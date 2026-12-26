@@ -8,7 +8,7 @@ winvda>=0.1.1
 pywin32
 
 # Live TOML resource registry, foreground capture, and PySide2 dialogs
-tomlkit>=0.13.0
+tomlkit>=0.15.3
 pyperclip
 PySide2
 
