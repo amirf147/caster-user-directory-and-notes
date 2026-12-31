@@ -14,7 +14,7 @@ downloads = "${USERPROFILE}/Downloads"
 id = "caster_rules"
 spoken = ["caster rules", "rules"]
 path = "${rules}"
-scopes = ["cli", "explorer"]
+scopes = ["cli", "explorer", "antigravity"]
 
 [[directories]]
 id = "documents"
@@ -55,6 +55,7 @@ id = "caster"
 spoken = ["caster"]
 repo_name = "caster"
 antigravity_name = "caster"
+directory_id = "caster_rules"
 
 [[snippets]]
 id = "example_email"

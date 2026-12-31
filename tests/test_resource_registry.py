@@ -157,6 +157,48 @@ class TestStoreAndRegistry(unittest.TestCase):
         self.assertTrue(reg.delete("d2"))
         self.assertNotIn("new spot", dl_cli)
 
+    def test_directory_antigravity_scope_and_project_directory_link(self):
+        snap = ResourceSnapshot(
+            variables={"repos": "C:/FakeRepos"},
+            directories=[
+                DirectoryResource(
+                    id="site_dir",
+                    spoken=("website",),
+                    path="${repos}/demo-site.github.io",
+                    scopes=("cli", "explorer", "antigravity"),
+                ),
+                DirectoryResource(
+                    id="home_stuff_dir",
+                    spoken=("home stuff",),
+                    path="${repos}/Demo-Workspace",
+                    scopes=("cli", "explorer", "antigravity"),
+                ),
+            ],
+            projects=[
+                ProjectResource(
+                    id="home_alias",
+                    spoken=("home",),
+                    directory_id="home_stuff_dir",
+                ),
+            ],
+        )
+        self.store.save(snap)
+
+        reg = ResourceRegistry(store=self.store, auto_watch=False)
+        ag_proj = reg.get_projection("antigravity_projects")
+        cli_proj = reg.get_projection("cli_paths")
+        exp_proj = reg.get_projection("explorer_paths")
+
+        self.assertEqual(ag_proj["website"], "demo-site.github.io")
+        self.assertEqual(ag_proj["home stuff"], "Demo-Workspace")
+        self.assertEqual(ag_proj["home"], "Demo-Workspace")
+        self.assertIn("website", cli_proj)
+        self.assertIn("website", exp_proj)
+        self.assertIn("home stuff", cli_proj)
+        # Project-only alias must not leak into CLI/Explorer paths.
+        self.assertNotIn("home", cli_proj)
+        self.assertNotIn("home", exp_proj)
+
     def test_dragonfly_live_recognition_without_reload(self):
         reg = ResourceRegistry(store=self.store, auto_watch=False)
         dl = reg.dict_list("cli_paths", owner="LiveTestRule")

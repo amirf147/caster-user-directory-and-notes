@@ -71,6 +71,8 @@ def _summary_scopes(res: Resource) -> str:
         return " | ".join(parts) or res.platform
     if isinstance(res, WebsiteResource):
         return f"{res.category} (insertable)" if res.insertable else res.category
+    if isinstance(res, ProjectResource):
+        return f"dir: {res.directory_id}" if res.directory_id else ""
     if isinstance(res, SnippetResource):
         return res.category
     return ""
@@ -205,7 +207,7 @@ class ResourceManagerWindow(QtWidgets.QDialog):
         if not res_id:
             return
         res = self.registry.get_resource(res_id)
-        if not res or isinstance(res, ProjectResource):
+        if not res:
             return
         dlg = QuickAddDialog(self.registry, editing=res, parent=self)
         if dlg.exec_() == QtWidgets.QDialog.Accepted:

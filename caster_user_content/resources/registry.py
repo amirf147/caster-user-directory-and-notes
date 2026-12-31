@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
+from pathlib import Path
 import threading
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
@@ -170,14 +171,19 @@ class ResourceRegistry:
             projections[proj][phrase] = value
             owners[proj][phrase] = (res_id, label)
 
-        # Directories -> cli_paths, explorer_paths, optional insertable_text
+        # Directories -> cli_paths, explorer_paths, optional antigravity_projects & insertable_text
+        dir_by_id: Dict[str, DirectoryResource] = {}
         for d in snapshot.directories:
+            dir_by_id[d.id] = d
             resolved = d.resolve(resolver)
+            ag_name = Path(resolved).name if resolved else ""
             for phrase in d.expanded_spoken_forms():
                 if "cli" in d.scopes:
                     _put("cli_paths", phrase, resolved, d.id, d.path)
                 if "explorer" in d.scopes:
                     _put("explorer_paths", phrase, resolved, d.id, d.path)
+                if "antigravity" in d.scopes and ag_name:
+                    _put("antigravity_projects", phrase, ag_name, d.id, ag_name)
                 if "insertable" in d.scopes:
                     _put("insertable_text", phrase, resolved, d.id, d.path)
 
@@ -236,14 +242,19 @@ class ResourceRegistry:
                 if "run" in cmd.shell_scopes:
                     _put("run_commands", phrase, resolved, cmd.id, resolved)
 
-        # Projects -> github_repos, antigravity_projects
+        # Projects -> github_repos, antigravity_projects (resolving linked directory_id fallback)
         for proj in snapshot.projects:
+            linked_dir = dir_by_id.get(proj.directory_id) if proj.directory_id else None
+            ag_name = proj.antigravity_name
+            if not ag_name and linked_dir is not None:
+                resolved_dir = linked_dir.resolve(resolver)
+                ag_name = Path(resolved_dir).name if resolved_dir else ""
             if proj.repo_name:
                 for phrase in proj.expanded_github_spoken():
                     _put("github_repos", phrase, proj.repo_name, proj.id, proj.repo_name)
-            if proj.antigravity_name:
+            if ag_name:
                 for phrase in proj.expanded_antigravity_spoken():
-                    _put("antigravity_projects", phrase, proj.antigravity_name, proj.id, proj.antigravity_name)
+                    _put("antigravity_projects", phrase, ag_name, proj.id, ag_name)
 
         # Snippets -> insertable_text (explicit snippets take precedence over cross-projected entries)
         for snip in snapshot.snippets:

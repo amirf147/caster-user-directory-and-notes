@@ -22,6 +22,7 @@ from caster_user_content.resources.models import (
     CommandResource,
     DirectoryResource,
     FileResource,
+    ProjectResource,
     Resource,
     SnippetResource,
     WebsiteResource,
@@ -36,6 +37,7 @@ _KIND_ITEMS = [
     ("Website", "website"),
     ("Application", "application"),
     ("Command", "command"),
+    ("Project (Antigravity / GitHub)", "project"),
     ("Snippet (Insertable Text)", "snippet"),
 ]
 
@@ -162,8 +164,9 @@ class QuickAddDialog(QtWidgets.QDialog):
         self.dir_cli_cb.setChecked(True)
         self.dir_exp_cb = QtWidgets.QCheckBox("File Explorer & Dialogs")
         self.dir_exp_cb.setChecked(True)
+        self.dir_ag_cb = QtWidgets.QCheckBox("Antigravity")
         self.dir_ins_cb = QtWidgets.QCheckBox("Insertable Text")
-        for cb in (self.dir_cli_cb, self.dir_exp_cb, self.dir_ins_cb):
+        for cb in (self.dir_cli_cb, self.dir_exp_cb, self.dir_ag_cb, self.dir_ins_cb):
             cb.toggled.connect(self._refresh_preview)
             dir_l.addWidget(cb)
         dir_l.addStretch()
@@ -243,6 +246,27 @@ class QuickAddDialog(QtWidgets.QDialog):
         snip_l.addStretch()
         self.options_stack.addWidget(snip_page)
 
+        # 6: Project options
+        proj_page = QtWidgets.QWidget()
+        proj_l = QtWidgets.QFormLayout(proj_page)
+        proj_l.setContentsMargins(0, 0, 0, 0)
+        self.proj_ag_edit = QtWidgets.QLineEdit()
+        self.proj_ag_edit.setPlaceholderText("Antigravity workspace name (e.g. my-workspace)")
+        self.proj_ag_edit.textChanged.connect(self._refresh_preview)
+        self.proj_repo_edit = QtWidgets.QLineEdit()
+        self.proj_repo_edit.setPlaceholderText("GitHub Desktop repository name (optional)")
+        self.proj_repo_edit.textChanged.connect(self._refresh_preview)
+        self.proj_dir_combo = QtWidgets.QComboBox()
+        self.proj_dir_combo.setEditable(True)
+        self.proj_dir_combo.addItem("")
+        for d in self.registry.list_resources("directory"):
+            self.proj_dir_combo.addItem(d.id)
+        self.proj_dir_combo.currentTextChanged.connect(self._refresh_preview)
+        proj_l.addRow("Antigravity name:", self.proj_ag_edit)
+        proj_l.addRow("GitHub repo name:", self.proj_repo_edit)
+        proj_l.addRow("Linked directory ID:", self.proj_dir_combo)
+        self.options_stack.addWidget(proj_page)
+
         opts_layout.addWidget(self.options_stack)
         root.addWidget(self.options_group)
 
@@ -280,6 +304,7 @@ class QuickAddDialog(QtWidgets.QDialog):
                 self.target_edit.setText(r.path)
                 self.dir_cli_cb.setChecked("cli" in r.scopes)
                 self.dir_exp_cb.setChecked("explorer" in r.scopes)
+                self.dir_ag_cb.setChecked("antigravity" in r.scopes)
                 self.dir_ins_cb.setChecked("insertable" in r.scopes)
             elif isinstance(r, FileResource):
                 self.target_edit.setText(r.path)
@@ -306,6 +331,12 @@ class QuickAddDialog(QtWidgets.QDialog):
             elif isinstance(r, SnippetResource):
                 self.snippet_edit.setPlainText(r.text)
                 self.snip_cat_combo.setCurrentText(r.category)
+            elif isinstance(r, ProjectResource):
+                aliases = r.spoken or r.antigravity_spoken or r.github_spoken
+                self.alias_edit.setText(", ".join(aliases))
+                self.proj_ag_edit.setText(r.antigravity_name)
+                self.proj_repo_edit.setText(r.repo_name)
+                self.proj_dir_combo.setCurrentText(r.directory_id)
             return
 
         if self.captured is not None:
@@ -324,8 +355,9 @@ class QuickAddDialog(QtWidgets.QDialog):
     def _on_kind_changed(self) -> None:
         kind = self._current_kind()
         is_snippet = kind == "snippet"
-        self.target_widget.setVisible(not is_snippet)
-        self.target_label.setVisible(not is_snippet)
+        is_project = kind == "project"
+        self.target_widget.setVisible(not is_snippet and not is_project)
+        self.target_label.setVisible(not is_snippet and not is_project)
         self.snippet_edit.setVisible(is_snippet)
         self.snippet_label.setVisible(is_snippet)
 
@@ -349,6 +381,7 @@ class QuickAddDialog(QtWidgets.QDialog):
             "application": 3,
             "command": 4,
             "snippet": 5,
+            "project": 6,
         }
         self.options_stack.setCurrentIndex(stack_map.get(kind, 0))
         self._refresh_preview()
@@ -364,6 +397,8 @@ class QuickAddDialog(QtWidgets.QDialog):
                 projs.append("cli_paths")
             if self.dir_exp_cb.isChecked():
                 projs.append("explorer_paths")
+            if self.dir_ag_cb.isChecked():
+                projs.append("antigravity_projects")
             if self.dir_ins_cb.isChecked():
                 projs.append("insertable_text")
         elif kind == "file":
@@ -387,6 +422,11 @@ class QuickAddDialog(QtWidgets.QDialog):
                 projs.append("run_commands")
         elif kind == "snippet":
             projs.append("insertable_text")
+        elif kind == "project":
+            if self.proj_ag_edit.text().strip() or self.proj_dir_combo.currentText().strip():
+                projs.append("antigravity_projects")
+            if self.proj_repo_edit.text().strip():
+                projs.append("github_repos")
         return projs
 
     def _refresh_preview(self) -> None:
@@ -459,6 +499,8 @@ class QuickAddDialog(QtWidgets.QDialog):
             if not value.strip():
                 QtWidgets.QMessageBox.warning(self, "Missing Text", "Please enter snippet text.")
                 return None
+        elif kind == "project":
+            value = ""
         else:
             value = self.target_edit.text().strip()
             if kind != "application" and not value:
@@ -476,7 +518,12 @@ class QuickAddDialog(QtWidgets.QDialog):
         if kind == "directory":
             scopes = tuple(
                 s
-                for s, cb in (("cli", self.dir_cli_cb), ("explorer", self.dir_exp_cb), ("insertable", self.dir_ins_cb))
+                for s, cb in (
+                    ("cli", self.dir_cli_cb),
+                    ("explorer", self.dir_exp_cb),
+                    ("antigravity", self.dir_ag_cb),
+                    ("insertable", self.dir_ins_cb),
+                )
                 if cb.isChecked()
             )
             return DirectoryResource(
@@ -555,6 +602,27 @@ class QuickAddDialog(QtWidgets.QDialog):
                 description=desc,
                 text=value,
                 category=self.snip_cat_combo.currentText().strip() or "general",
+            )
+
+        if kind == "project":
+            ag_name = self.proj_ag_edit.text().strip()
+            repo_name = self.proj_repo_edit.text().strip()
+            dir_id = self.proj_dir_combo.currentText().strip()
+            if not ag_name and not repo_name and not dir_id:
+                QtWidgets.QMessageBox.warning(
+                    self,
+                    "Missing Project Target",
+                    "Enter an Antigravity name, GitHub repo name, or linked directory ID.",
+                )
+                return None
+            return ProjectResource(
+                id=res_id,
+                spoken=tuple(specs),
+                tags=tags,
+                description=desc,
+                repo_name=repo_name,
+                antigravity_name=ag_name,
+                directory_id=dir_id,
             )
 
         return None
